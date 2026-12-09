@@ -99,12 +99,6 @@
             "x64",
             "arm64"
           ]
-        },
-        {
-          "target": "rpm",
-          "arch": [
-            "x64"
-          ]
         }
       ],
       "icon": "build/icons",
@@ -118,14 +112,6 @@
         "Keywords": "disco;particion;copia;respaldo;backup;borrado;clonar;",
         "GenericName": "Gestor de discos"
       }
-    },
-    "rpm": {
-      "fpm": [
-        "--rpm-rpmbuild-define",
-        "_build_id_links none",
-        "--rpm-digest",
-        "sha256"
-      ]
     },
     "afterPack": "build/afterPack.js",
     "extraResources": [

@@ -64,6 +64,12 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx electron-builder ${{ matrix.target }} --publish never
+      - name: Paquete .rpm (Fedora, openSUSE, RHEL)
+        if: runner.os == 'Linux'
+        run: bash build/make-rpm.sh
+      - name: Prueba de instalación del .rpm en Fedora
+        if: runner.os == 'Linux'
+        run: docker run --rm -v "$PWD/dist:/dist" fedora:latest sh -c 'dnf install -y -q /dist/*.rpm && test -x "/opt/Maneja Discos/maneja-discos" && test -L /usr/bin/maneja-discos && rpm -q maneja-discos'
       - uses: actions/upload-artifact@v4
         with:
           name: instaladores-${{ matrix.name }}
