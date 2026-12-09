@@ -30,6 +30,12 @@ Maneja Discos no incluye estos programas. Ejecuta los que ya están instalados e
 | diskutil, plutil, osascript | macOS | propiedad de Apple, incluidos en macOS |
 | PowerShell (cmdlets de almacenamiento), mbr2gpt | Windows | propiedad de Microsoft, incluidos en Windows |
 
+## Tipografía
+
+| Componente | Uso | Licencia |
+|---|---|---|
+| Inter (The Inter Project Authors), archivos en `src/renderer/assets/fonts/` | Tipografía de la interfaz | SIL Open Font License 1.1 (texto completo en `src/renderer/assets/fonts/OFL.txt`) |
+
 ## Marcas
 
 "Paragon" y "Hard Disk Manager" son marcas de Paragon Software Group. Maneja Discos es un proyecto independiente y no está afiliado a Paragon. La carpeta `replica/` contiene un análisis funcional hecho únicamente con documentación pública; no se usó código, binarios ni recursos de Paragon.

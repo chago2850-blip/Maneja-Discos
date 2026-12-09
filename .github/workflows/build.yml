@@ -49,6 +49,9 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: Herramientas para el paquete .rpm (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q rpm
       - name: Pruebas del motor y lectura de discos reales de este sistema
         env:
           MD_LIST_SMOKE: "1"
@@ -68,6 +71,7 @@ jobs:
             dist/*.exe
             dist/*.AppImage
             dist/*.deb
+            dist/*.rpm
             dist/*.dmg
           if-no-files-found: error
 
@@ -102,6 +106,7 @@ jobs:
             | macOS Apple Silicon | `Maneja-Discos-…-macOS-arm64.dmg` |
             | macOS Intel | `Maneja-Discos-…-macOS-x64.dmg` |
             | Linux (Ubuntu/Debian) | `Maneja-Discos-…-Linux-amd64.deb` o `…-x86_64.AppImage` |
+            | Linux (Fedora/openSUSE/RHEL) | `Maneja-Discos-…-Linux-x86_64.rpm` |
             | Linux ARM | `…-arm64.deb` o `…-arm64.AppImage` |
 
             **Software libre y de código abierto** bajo la [GNU GPL-3.0-or-later](https://github.com/chago2850-blip/Maneja-Discos/blob/main/LICENSE). El código fuente de esta versión está en los archivos "Source code" de abajo. Se ofrece sin ninguna garantía.
