@@ -119,6 +119,14 @@
         "GenericName": "Gestor de discos"
       }
     },
+    "rpm": {
+      "fpm": [
+        "--rpm-rpmbuild-define",
+        "_build_id_links none",
+        "--rpm-digest",
+        "sha256"
+      ]
+    },
     "afterPack": "build/afterPack.js",
     "extraResources": [
       {
