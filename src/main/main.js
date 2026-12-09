@@ -48,7 +48,7 @@ function createWindow() {
     minHeight: 660,
     title: 'Maneja Discos',
     icon: asset('logo.png'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1020' : '#f5f6fb',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#171311' : '#e7e0d8',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

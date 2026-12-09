@@ -34,7 +34,9 @@ function h(tag, props, ...kids) {
     if (v == null || v === false) continue;
     if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'class') el.className = v;
-    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k === 'style' && typeof v === 'object') {
+      for (const [sk, sv] of Object.entries(v)) { if (sk.startsWith('--')) el.style.setProperty(sk, sv); else el.style[sk] = sv; }
+    }
     else if (k === 'html') el.innerHTML = v;
     else if (['value', 'checked', 'disabled', 'hidden', 'selected', 'readOnly', 'min', 'max', 'step', 'placeholder', 'type', 'title'].includes(k)) el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
@@ -74,6 +76,8 @@ const ICONS = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   code: '<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>',
   usb: '<path d="M12 2v14"/><circle cx="12" cy="19" r="3"/><path d="M7 7v3l5 3 5-3V6"/><rect x="15" y="4" width="4" height="3"/><circle cx="7" cy="6" r="1.5"/>',
+  chevron: '<path d="M6 9l6 6 6-6"/>',
+  panel: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path d="M15 10l-2 2 2 2"/>',
   gauge: '<path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 13l4-5"/>',
   swap: '<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
   star: '<path d="M12 3l2.7 5.6 6.3.9-4.5 4.4 1 6.1-5.5-2.9-5.5 2.9 1-6.1L3 9.5l6.3-.9z"/>',
@@ -247,21 +251,46 @@ function onJobEvent({ id, ev }) {
 
 function renderDock() {
   const dock = document.getElementById('jobs-dock');
-  dock.replaceChildren(...[...state.running.values()].map(jobCard));
-  const badge = document.querySelector('[data-nav="activity"] .badge');
-  if (badge) { badge.textContent = state.running.size; badge.hidden = !state.running.size; }
+  const cards = new Map([...dock.children].map((c) => [c.dataset.id, c]));
+  const keep = [];
+  for (const r of state.running.values()) {
+    let c = cards.get(String(r.id));
+    if (!c) c = jobCard(r);
+    updateJobCard(c, r);
+    keep.push(c);
+  }
+  dock.replaceChildren(...keep);
+  syncNav();
 }
 
+// Tarjeta de tarea: anillo de avance, barra con rayas en movimiento, brillo y punto luminoso.
+// Se actualiza en su sitio (sin recrearse) para que las animaciones fluyan sin saltos.
 function jobCard(r) {
+  const card = h('div', { class: 'job', 'data-id': String(r.id) },
+    h('div', { class: 'ring' }, h('b', {}, '')),
+    h('div', { class: 'row space' }, h('div', { class: 'title' }, r.title), h('button', { class: 'btn ghost small', onClick: () => md.job.cancel(r.id), title: 'Cancelar' }, 'Cancelar')),
+    h('div', { class: 'progress' }, h('div', { style: { width: '0%' } }), h('span', { class: 'tip-dot', style: { left: '0%' } })),
+    h('div', { class: 'meta' }, h('span', { class: 'm1' }), h('span', { class: 'm2' })),
+    h('div', { class: 'msg' }));
+  return card;
+}
+
+function updateJobCard(card, r) {
   const ev = r.ev || {};
   const pct = ev.pct;
-  return h('div', { class: 'job' },
-    h('div', { class: 'row space' }, h('div', { class: 'title' }, r.title), h('button', { class: 'btn ghost small', onClick: () => md.job.cancel(r.id), title: 'Cancelar' }, 'Cancelar')),
-    h('div', { class: `progress ${pct == null ? 'indeterminate' : ''}` }, h('div', { style: { width: `${pct || 0}%` } })),
-    h('div', { class: 'meta' },
-      h('span', {}, pct != null ? `${pct.toFixed(1)} %` : 'Preparando…', ev.total && ev.total > 1000 ? ` · ${fmtBytes(ev.done)} de ${fmtBytes(ev.total)}` : ''),
-      h('span', {}, ev.speed > 1000 ? `${fmtBytes(ev.speed)}/s` : '', ev.eta ? ` · ${fmtDur(ev.eta)}` : '')),
-    h('div', { class: 'msg' }, ev.message || ev.label || r.log[r.log.length - 1] || 'Esperando autorización de administrador…'));
+  const ring = card.querySelector('.ring');
+  const bar = card.querySelector('.progress');
+  ring.classList.toggle('indet', pct == null);
+  ring.classList.toggle('done', pct != null && pct >= 100);
+  ring.style.setProperty('--p', String(pct || 0));
+  ring.querySelector('b').textContent = pct == null ? '···' : `${Math.round(pct)}%`;
+  bar.classList.toggle('indeterminate', pct == null);
+  bar.classList.toggle('done', pct != null && pct >= 100);
+  bar.firstChild.style.width = `${pct || 0}%`;
+  bar.querySelector('.tip-dot').style.left = `${Math.max(1.5, pct || 0)}%`;
+  card.querySelector('.m1').textContent = (pct != null ? `${pct.toFixed(1)} %` : 'Preparando…') + (ev.total && ev.total > 1000 ? ` · ${fmtBytes(ev.done)} de ${fmtBytes(ev.total)}` : '');
+  card.querySelector('.m2').textContent = (ev.speed > 1000 ? `${fmtBytes(ev.speed)}/s` : '') + (ev.eta ? ` · ${fmtDur(ev.eta)}` : '');
+  card.querySelector('.msg').textContent = ev.message || ev.label || r.log[r.log.length - 1] || 'Esperando autorización de administrador…';
 }
 
 // ---------------------------------------------------------------- simulación de operaciones pendientes
@@ -322,17 +351,31 @@ function simulate(disks, ops) {
 const shownDisks = () => (state.showNew && state.ops.length ? simulate(state.disks, state.ops) : state.disks);
 
 // ---------------------------------------------------------------- navegación
+// Cada entrada: [vista, etiqueta, icono, colores del icono tipo app]
+const TILE = {
+  home: ['#ffb45e', '#f2622b'], disks: ['#5cbcff', '#1d6ce3'], backups: ['#b993ff', '#6b42e3'], schedules: null,
+  clone: ['#55e3c3', '#0e9f9c'], wipe: ['#ff7f8e', '#e2344e'], tools: ['#aeb5bf', '#5b6370'], activity: ['#71e47e', '#1fa548'],
+  settings: ['#cfd3da', '#7c8592'],
+};
 const NAV = [
+  { section: 'General' },
   ['home', 'Inicio', 'home'],
   ['disks', 'Discos y particiones', 'disk'],
   ['backups', 'Copias de seguridad', 'backup'],
   ['schedules', 'Tareas programadas', 'calendar'],
   ['clone', 'Copiar y migrar', 'copy'],
   ['wipe', 'Borrado seguro', 'eraser'],
+  { section: 'Sistema' },
   ['tools', 'Herramientas', 'tools'],
-  '-',
   ['activity', 'Actividad', 'activity'],
   ['settings', 'Ajustes', 'settings'],
+];
+// Submenú de Herramientas (en cascada en el dock, desplegable en la lista)
+const TOOLS_SUB = [
+  ['tool-surface', 'Prueba de superficie', 'gauge', ['#ffb45e', '#f2622b']],
+  ['tool-check', 'Comprobar sistema de archivos', 'shield', ['#5cbcff', '#1d6ce3']],
+  ['tool-boot', 'Medio de arranque', 'usb', ['#b993ff', '#6b42e3']],
+  ['tool-other', 'Otras herramientas', 'code', ['#aeb5bf', '#5b6370']],
 ];
 const TITLES = {
   home: ['Inicio', 'Resumen de tus discos y copias'],
@@ -346,26 +389,162 @@ const TITLES = {
   settings: ['Ajustes', 'Preferencias de Maneja Discos'],
 };
 
+const DIAS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+const navUI = { expanded: false, toolsOpen: false, nextRun: null };
+try { navUI.expanded = localStorage.getItem('md.navExpanded') === '1'; navUI.toolsOpen = localStorage.getItem('md.toolsOpen') === '1'; } catch { /* sin almacenamiento */ }
+
+function tileFor(view, ic) {
+  if (view === 'schedules') {
+    const d = new Date();
+    return h('div', { class: 'tile cal' }, h('b', {}, DIAS[d.getDay()]), h('span', {}, String(d.getDate())));
+  }
+  const [a, b] = TILE[view] || ['#cfd3da', '#7c8592'];
+  return h('div', { class: 'tile', style: { '--t1': a, '--t2': b } }, icon(ic));
+}
+
+// Información viva de cada entrada: contador rojo, pastilla de hora, texto de la burbuja
+function navInfo(view) {
+  if (view === 'activity' && state.running.size) return { badge: state.running.size, chip: `${state.running.size} en curso`, red: true };
+  if (view === 'disks' && state.ops.length) return { badge: state.ops.length, chip: `${state.ops.length} pendiente${state.ops.length === 1 ? '' : 's'}`, red: true };
+  if (view === 'schedules' && navUI.nextRun) {
+    const t = new Date(navUI.nextRun);
+    const hm = t.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+    const sameDay = t.toDateString() === new Date().toDateString();
+    return { time: sameDay ? hm : `${t.toLocaleDateString('es', { day: 'numeric', month: 'short' })} ${hm}`, chip: sameDay ? `Hoy ${hm}` : 'Próxima', timeChip: true };
+  }
+  if (view === 'home') return { chip: 'Ahora' };
+  return {};
+}
+
 function renderNav() {
   const nav = document.getElementById('nav');
-  nav.replaceChildren(...NAV.map((n) => (n === '-' ? h('div', { class: 'nav-sep' })
-    : h('button', { class: `nav-item ${state.view === n[0] ? 'active' : ''}`, 'data-nav': n[0], onClick: () => go(n[0]) },
-      icon(n[2]), n[1], n[0] === 'activity' ? h('span', { class: 'badge', hidden: !state.running.size }, String(state.running.size)) : null))));
+  const side = document.getElementById('sidebar');
+  side.classList.toggle('expanded', navUI.expanded);
+  const items = [];
+  for (const n of NAV) {
+    if (n.section) { items.push(h('div', { class: 'nav-section' }, n.section)); continue; }
+    const [view, label, ic] = n;
+    const info = navInfo(view);
+    const tile = tileFor(view, ic);
+    tile.append(h('span', { class: 'badge', hidden: !info.badge }, String(info.badge || '')));
+    const meta = h('span', { class: 'meta' },
+      info.time ? h('span', { class: 'time' }, info.time) : null,
+      info.badge ? h('span', { class: `count ${info.red ? 'red' : ''}` }, String(info.badge)) : null,
+      view === 'tools' ? icon('chevron') : null);
+    if (view === 'tools') meta.lastChild?.classList?.add('chev');
+    const btn = h('button', {
+      class: `nav-item ${state.view === view ? 'active' : ''} ${view === 'tools' && navUI.toolsOpen ? 'open' : ''} ${view === 'activity' && state.running.size ? 'busy' : ''}`,
+      'data-nav': view, 'aria-label': label,
+      onClick: () => {
+        if (view === 'tools' && navUI.expanded) {
+          navUI.toolsOpen = !navUI.toolsOpen || state.view !== 'tools';
+          try { localStorage.setItem('md.toolsOpen', navUI.toolsOpen ? '1' : '0'); } catch { /* */ }
+        }
+        go(view);
+      },
+      onMouseenter: () => showTip(btn, label, info, view),
+      onMouseleave: () => hideTip(view),
+    }, tile, h('span', { class: 'label' }, label), meta);
+    items.push(btn);
+    if (view === 'tools') {
+      items.push(h('div', { class: `subnav ${navUI.toolsOpen ? 'open' : ''}` }, h('div', {}, TOOLS_SUB.map(([anchor, t, i2, [a, b]]) =>
+        h('button', { class: 'sub-item', onClick: () => goTo('tools', anchor) }, h('span', { class: 'mini', style: { '--t1': a, '--t2': b } }, icon(i2)), t)))));
+    }
+  }
+  nav.replaceChildren(...items);
   const foot = document.getElementById('sidebar-foot');
   const i = state.info;
   foot.replaceChildren(
-    h('div', { class: 'admin' }, h('span', { class: `dot ${i.admin ? 'ok' : 'warn'}` }), i.admin ? 'Con permisos de administrador' : 'Se pedirán permisos al aplicar'),
+    h('div', { class: 'admin', title: i.admin ? 'Con permisos de administrador' : 'Se pedirán permisos al aplicar' },
+      h('span', { class: `dot ${i.admin ? 'ok' : 'warn'}` }), h('span', { class: 'txt' }, i.admin ? 'Con permisos de administrador' : 'Se pedirán permisos al aplicar')),
     h('div', { class: 'faint', style: { marginTop: '4px' } }, `v${i.version} · ${{ win32: 'Windows', linux: 'Linux', darwin: 'macOS' }[i.platform] || i.platform} ${i.arch}`),
     h('button', { class: 'oss-badge', title: 'Ver la licencia', onClick: () => showLegal('license') }, 'Software libre · GPL-3.0'));
 }
 
-function go(view) {
-  state.view = view;
-  renderNav();
-  refreshView();
+// Burbuja de etiqueta (solo en el dock contraído) y menú en cascada de Herramientas
+let flyTimer = null;
+function showTip(btn, label, info, view) {
+  if (navUI.expanded) return;
+  const tip = document.getElementById('dock-tip');
+  const r = btn.getBoundingClientRect();
+  tip.className = `tip ${info.chip ? '' : 'no-chip'}`;
+  tip.replaceChildren(label, info.chip ? h('span', { class: `chip ${info.red ? 'red' : ''} ${info.timeChip ? 'time' : ''}` }, info.chip) : '');
+  tip.style.left = `${r.right + 16}px`;
+  tip.style.top = `${r.top + r.height / 2 - 17}px`;
+  requestAnimationFrame(() => tip.classList.add('show'));
+  if (view === 'tools') showFlyout(btn); else hideFlyout();
+}
+function hideTip(view) {
+  document.getElementById('dock-tip').classList.remove('show');
+  if (view === 'tools') { clearTimeout(flyTimer); flyTimer = setTimeout(hideFlyout, 260); }
+}
+function showFlyout(btn) {
+  clearTimeout(flyTimer);
+  document.getElementById('dock-tip').classList.remove('show');
+  const fly = document.getElementById('dock-flyout');
+  const r = btn.getBoundingClientRect();
+  const rots = [-3, 2, -1.5, 1];
+  fly.replaceChildren(...TOOLS_SUB.map(([anchor, t, ic, [a, b]], k) => {
+    const el = h('button', { style: { '--dx': `${k % 2 ? -6 : 4}px`, '--rot': `${rots[k]}deg`, transitionDelay: `${k * 45}ms` }, onClick: () => { hideFlyout(); goTo('tools', anchor); } },
+      h('span', { class: 'mini', style: { '--t1': a, '--t2': b } }, icon(ic)), t);
+    return el;
+  }));
+  fly.style.left = `${r.right + 14}px`;
+  fly.style.top = `${Math.max(12, r.top + r.height / 2 - 92)}px`;
+  fly.onmouseenter = () => clearTimeout(flyTimer);
+  fly.onmouseleave = () => { flyTimer = setTimeout(hideFlyout, 200); };
+  requestAnimationFrame(() => fly.classList.add('show'));
+}
+function hideFlyout() { document.getElementById('dock-flyout').classList.remove('show'); }
+
+// Magnificación del dock: los iconos crecen según la cercanía del cursor
+function setupDock() {
+  const side = document.getElementById('sidebar');
+  const nav = document.getElementById('nav');
+  nav.addEventListener('mousemove', (e) => {
+    if (navUI.expanded) return;
+    for (const t of nav.querySelectorAll('.tile')) {
+      const r = t.getBoundingClientRect();
+      const d = Math.abs(e.clientY - (r.top + r.height / 2));
+      const s = 1 + 0.32 * Math.max(0, 1 - d / 120) ** 1.6;
+      t.style.setProperty('--s', s.toFixed(3));
+    }
+  });
+  nav.addEventListener('mouseleave', () => { for (const t of nav.querySelectorAll('.tile')) t.style.setProperty('--s', '1'); });
+  const toggle = () => {
+    navUI.expanded = !navUI.expanded;
+    try { localStorage.setItem('md.navExpanded', navUI.expanded ? '1' : '0'); } catch { /* */ }
+    document.getElementById('dock-tip').classList.remove('show');
+    hideFlyout();
+    renderNav();
+  };
+  document.getElementById('brand-logo').addEventListener('click', () => { if (!navUI.expanded) toggle(); });
+  const tb = document.getElementById('dock-toggle');
+  tb.append(icon('panel'));
+  tb.addEventListener('click', toggle);
+  document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); toggle(); } });
+  side.addEventListener('mouseleave', () => document.getElementById('dock-tip').classList.remove('show'));
 }
 
-async function refreshView() {
+function go(view) {
+  const changed = state.view !== view;
+  state.view = view;
+  renderNav();
+  return refreshView(changed);
+}
+
+async function goTo(view, anchor) {
+  await go(view);
+  const el = document.getElementById(anchor);
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+  }
+}
+
+async function refreshView(animate = false) {
   const [title, sub] = TITLES[state.view];
   document.getElementById('view-title').textContent = title;
   document.getElementById('view-sub').textContent = sub;
@@ -376,6 +555,7 @@ async function refreshView() {
   try {
     const node = await views[state.view](actions);
     content.replaceChildren(node);
+    if (animate) { content.classList.remove('swap'); content.style.animation = 'none'; void content.offsetWidth; content.style.animation = ''; }
   } catch (err) {
     content.replaceChildren(h('div', { class: 'notice danger' }, `Error: ${err.message}`));
   }
@@ -407,8 +587,11 @@ async function viewHome(actions) {
   const last = points.map((p) => p.created).sort().pop();
   const active = schedules.filter((s) => s.enabled);
   const next = active.map((s) => s.nextRun).filter(Boolean).sort((a, b) => a - b)[0];
+  navUI.nextRun = next || null;
   const lastAct = activity.find((a) => a.status !== 'running');
-  const quick = (ic, t, d, view) => h('div', { class: 'card quick', onClick: () => go(view) }, h('div', { class: 'ico' }, icon(ic)), h('div', {}, h('h3', {}, t), h('p', {}, d)));
+  const QC = { backup: TILE.backups, restore: ['#ffb45e', '#f2622b'], disk: TILE.disks, copy: TILE.clone, eraser: TILE.wipe, gauge: TILE.tools };
+  const quick = (ic, t, d, view) => h('div', { class: 'card quick', onClick: () => go(view) },
+    h('div', { class: 'ico', style: { '--t1': QC[ic][0], '--t2': QC[ic][1] } }, icon(ic)), h('div', {}, h('h3', {}, t), h('p', {}, d)));
   const tools = state.info.missingTools || [];
   return h('div', { class: 'stack' },
     tools.length ? h('div', { class: 'notice' }, h('b', {}, 'Faltan herramientas del sistema: '), tools.join(', '), '. Instálalas con: ', h('code', {}, `sudo apt install parted fdisk gdisk dosfstools ntfs-3g exfatprogs policykit-1`)) : null,
@@ -710,7 +893,14 @@ function opInit(d) {
   });
 }
 
+let navSig = '';
+function syncNav() {
+  const sig = `${state.running.size}|${state.ops.length}|${navUI.nextRun}`;
+  if (sig !== navSig) { navSig = sig; renderNav(); }
+}
+
 function renderPending() {
+  syncNav();
   const el = document.getElementById('pending');
   const content = document.getElementById('content');
   if (!state.ops.length || state.view !== 'disks') { el.hidden = true; content.classList.remove('with-pending'); return; }
@@ -1038,6 +1228,8 @@ async function viewSchedules(actions) {
   actions.append(h('button', { class: 'btn primary', onClick: () => backupWizard({}) }, icon('plus'), 'Nueva tarea'));
   const list = await md.schedules.list();
   state.schedules = list;
+  navUI.nextRun = list.filter((x) => x.enabled).map((x) => x.nextRun).filter(Boolean).sort((a, b) => a - b)[0] || null;
+  syncNav();
   if (!list.length) return h('div', { class: 'card empty' }, h('h2', {}, 'Sin tareas programadas'), h('p', {}, 'Al crear una copia, activa "Repetir automáticamente" en el paso Programación.'), h('button', { class: 'btn primary', onClick: () => backupWizard({}) }, 'Crear tarea'));
   const freqText = (s) => ({ hourly: `Cada ${s.schedule.everyHours || 1} h`, daily: `Diaria a las ${s.schedule.time}`, weekly: `Semanal (${['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][s.schedule.weekday ?? 1]}) a las ${s.schedule.time}`, monthly: `Día ${s.schedule.day} de cada mes a las ${s.schedule.time}` }[s.schedule.freq]);
   return h('div', { class: 'card', style: { padding: 0 } }, list.map((s) => h('div', { class: 'list-item' },
@@ -1158,7 +1350,7 @@ async function viewTools(actions) {
   if (state.toolsPreset) { t.surface = state.toolsPreset; state.toolsPreset = null; }
   const lastSurface = [...state.surface.keys()].pop();
   return h('div', { class: 'grid cols-2' },
-    h('div', { class: 'card' }, h('h2', {}, icon('gauge'), ' Prueba de superficie'),
+    h('div', { class: 'card', id: 'tool-surface' }, h('h2', {}, icon('gauge'), ' Prueba de superficie'),
       h('p', { class: 'muted' }, 'Lee todo el disco o partición y localiza sectores dañados o lentos. No modifica nada.'),
       targetChoices({ data: t, key: 'surface' }),
       h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn primary', onClick: () => {
@@ -1171,13 +1363,13 @@ async function viewTools(actions) {
         });
       } }, icon('play'), 'Iniciar prueba')),
       h('div', { id: 'surface-live', style: { marginTop: '14px' } }, lastSurface ? surfaceGrid(state.surface.get(lastSurface)) : null)),
-    h('div', { class: 'card' }, h('h2', {}, icon('shield'), ' Comprobar sistema de archivos'),
+    h('div', { class: 'card', id: 'tool-check' }, h('h2', {}, icon('shield'), ' Comprobar sistema de archivos'),
       h('p', { class: 'muted' }, 'Busca errores (chkdsk, fsck, diskutil verify) y opcionalmente los repara. La partición se desmonta durante la comprobación.'),
       targetChoices({ data: t, key: 'check', allowDisk: false, filter: ({ part }) => !!part?.fs }),
       h('div', { class: 'row', style: { marginTop: '12px' } },
         h('button', { class: 'btn', onClick: () => runCheck(t.check, false) }, 'Comprobar'),
         h('button', { class: 'btn primary', onClick: () => runCheck(t.check, true) }, 'Comprobar y reparar'))),
-    h('div', { class: 'card' }, h('h2', {}, icon('usb'), ' Crear medio de arranque / grabar imagen'),
+    h('div', { class: 'card', id: 'tool-boot' }, h('h2', {}, icon('usb'), ' Crear medio de arranque / grabar imagen'),
       h('p', { class: 'muted' }, 'Graba un archivo .iso o .img en una memoria USB (por ejemplo SystemRescue o un instalador). Útil para respaldar o restaurar el disco del sistema arrancando desde USB.'),
       h('div', { class: 'row', style: { marginBottom: '10px' } }, h('button', { class: 'btn small', onClick: async () => { const f = await md.dialog.openFile('Imagen a grabar', [{ name: 'Imágenes', extensions: ['iso', 'img', 'raw', 'bin'] }]); if (f) { t.iso = f; refreshView(); } } }, icon('file'), 'Elegir imagen…'), h('span', { class: 'muted' }, t.iso || 'Ninguna')),
       targetChoices({ data: t, key: 'isoTarget', allowPart: false, excludeSystem: true, filter: ({ disk }) => disk.removable || !disk.isSystem }),
@@ -1187,7 +1379,7 @@ async function viewTools(actions) {
         startJob({ type: 'write-image', imagePath: t.iso, target: t.isoTarget, verify: true }, { title: 'Grabar imagen en USB', elevated: true, kind: 'write' }, () => loadDisks(true));
         go('activity');
       } }, icon('usb'), 'Grabar'))),
-    h('div', { class: 'card' }, h('h2', {}, icon('code'), ' Otras herramientas'),
+    h('div', { class: 'card', id: 'tool-other' }, h('h2', {}, icon('code'), ' Otras herramientas'),
       h('div', { class: 'actions' },
         h('button', { class: 'action', onClick: () => { if (!state.ops.length) toast('No hay operaciones pendientes. Añádelas en Discos y particiones.'); else showScript(); } }, icon('code'), 'Generar script de las operaciones pendientes'),
         h('button', { class: 'action', onClick: readElevated }, icon('lock'), 'Leer discos como administrador'),
@@ -1230,7 +1422,7 @@ function updateActivityRunning() {
   const el = document.getElementById('running-jobs');
   if (!el) return;
   const items = [...state.running.values()];
-  el.replaceChildren(...(items.length ? items.map((r) => h('div', {}, jobCard(r), r.log.length ? h('div', { class: 'log', style: { marginTop: '8px', maxHeight: '140px' } }, r.log.slice(-40).join('\n')) : null)) : [h('div', { class: 'muted' }, 'No hay operaciones en curso.')]));
+  el.replaceChildren(...(items.length ? items.map((r) => h('div', {}, (() => { const c = jobCard(r); updateJobCard(c, r); c.style.animation = 'none'; return c; })(), r.log.length ? h('div', { class: 'log', style: { marginTop: '8px', maxHeight: '140px' } }, r.log.slice(-40).join('\n')) : null)) : [h('div', { class: 'muted' }, 'No hay operaciones en curso.')]));
 }
 
 function activityItem(a) {
@@ -1306,6 +1498,11 @@ async function init() {
   md.job.onEvent(onJobEvent);
   md.schedules.onChange(() => { if (state.view === 'schedules' || state.view === 'home') refreshView(); });
   for (const r of await md.job.running()) state.running.set(r.id, { id: r.id, title: r.title, ev: r.last, log: r.log || [] });
+  setupDock();
+  try {
+    const sch = await md.schedules.list();
+    navUI.nextRun = sch.filter((x) => x.enabled).map((x) => x.nextRun).filter(Boolean).sort((a, b) => a - b)[0] || null;
+  } catch { /* sin tareas */ }
   renderNav();
   renderDock();
   document.getElementById('content').replaceChildren(h('div', { class: 'empty' }, 'Leyendo discos…'));
