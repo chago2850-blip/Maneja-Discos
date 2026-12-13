@@ -21,7 +21,7 @@ jobs:
       - name: Herramientas de disco
         run: sudo apt-get update -q && sudo apt-get install -y -q parted fdisk gdisk dosfstools ntfs-3g exfatprogs e2fsprogs
       - name: Pruebas del motor (con dispositivos loop reales)
-        run: sudo env "PATH=$PATH" MD_INCLUDE_LOOP=1 node --test test/engine.test.js
+        run: sudo env "PATH=$PATH" MD_INCLUDE_LOOP=1 node --test test/engine.test.js test/unlock.test.js
 
   build:
     needs: test
