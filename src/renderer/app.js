@@ -68,6 +68,8 @@ const ICONS = {
   refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
   play: '<path d="M6 4l14 8-14 8z"/>',
   restore: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   pin: '<path d="M12 17v5M5 17h14l-2-5V4H7v8z"/>',
   folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -374,6 +376,7 @@ const NAV = [
 const TOOLS_SUB = [
   ['tool-surface', 'Prueba de superficie', 'gauge', ['#ffb45e', '#f2622b']],
   ['tool-check', 'Comprobar sistema de archivos', 'shield', ['#5cbcff', '#1d6ce3']],
+  ['tool-unlock', 'Solo lectura y unidades RAW', 'unlock', ['#ffd166', '#f08c00']],
   ['tool-boot', 'Medio de arranque', 'usb', ['#b993ff', '#6b42e3']],
   ['tool-other', 'Otras herramientas', 'code', ['#aeb5bf', '#5b6370']],
 ];
@@ -1369,6 +1372,7 @@ async function viewTools(actions) {
       h('div', { class: 'row', style: { marginTop: '12px' } },
         h('button', { class: 'btn', onClick: () => runCheck(t.check, false) }, 'Comprobar'),
         h('button', { class: 'btn primary', onClick: () => runCheck(t.check, true) }, 'Comprobar y reparar'))),
+    unlockCard(t),
     h('div', { class: 'card', id: 'tool-boot' }, h('h2', {}, icon('usb'), ' Crear medio de arranque / grabar imagen'),
       h('p', { class: 'muted' }, 'Graba un archivo .iso o .img en una memoria USB (por ejemplo SystemRescue o un instalador). Útil para respaldar o restaurar el disco del sistema arrancando desde USB.'),
       h('div', { class: 'row', style: { marginBottom: '10px' } }, h('button', { class: 'btn small', onClick: async () => { const f = await md.dialog.openFile('Imagen a grabar', [{ name: 'Imágenes', extensions: ['iso', 'img', 'raw', 'bin'] }]); if (f) { t.iso = f; refreshView(); } } }, icon('file'), 'Elegir imagen…'), h('span', { class: 'muted' }, t.iso || 'Ninguna')),
@@ -1385,6 +1389,126 @@ async function viewTools(actions) {
         h('button', { class: 'action', onClick: readElevated }, icon('lock'), 'Leer discos como administrador'),
         h('button', { class: 'action', onClick: () => { state.wipePreset = { mode: 'free' }; go('wipe'); } }, icon('eraser'), 'Borrar espacio libre de un volumen'),
         h('button', { class: 'action', onClick: () => go('clone') }, icon('copy'), 'Migrar el sistema a otro disco'))));
+}
+
+// ---------------------------------------------------------------- solo lectura y unidades RAW
+const NON_DATA_PART = /reserv|recover|efi|msr|swap|lvm|raid|bios|extended|apple_boot|isc|vmfs|zfs|^system$/i;
+const isRawPart = (p) => !p.fs && !NON_DATA_PART.test(String(p.type || '')) && p.size >= 16 * MiB;
+const SIG_NAME = { ntfs: 'NTFS', exfat: 'exFAT', fat32: 'FAT32', bitlocker: 'BitLocker (cifrado)', luks: 'LUKS (cifrado)', ext: 'ext2/3/4', xfs: 'XFS', apfs: 'APFS', 'hfs+': 'HFS+', btrfs: 'Btrfs',
+  'ntfs-dañado': 'NTFS dañado', 'exfat-dañado': 'exFAT dañado', 'fat-dañado': 'FAT dañado', 'vacío': 'vacío (sin datos)', desconocido: 'no reconocido' };
+
+function diskStatus(d) {
+  const raw = d.partitions.filter(isRawPart);
+  return { ro: !!d.readOnly, offline: !!d.offline, raw, noTable: !d.partitions.length };
+}
+
+function unlockCard(t) {
+  const d = t.unlock && state.disks.find((x) => x.id === t.unlock.diskId);
+  const st = d ? diskStatus(d) : null;
+  const pills = st ? [
+    st.ro ? h('span', { class: 'pill danger' }, 'Solo lectura') : h('span', { class: 'pill ok' }, 'Escritura permitida'),
+    st.offline ? h('span', { class: 'pill warn' }, 'Fuera de línea') : null,
+    st.raw.length ? h('span', { class: 'pill danger' }, `${st.raw.length} partición${st.raw.length > 1 ? 'es' : ''} RAW`) : null,
+    st.noTable ? h('span', { class: 'pill warn' }, 'Sin tabla de particiones (RAW)') : null,
+    d.removable ? h('span', { class: 'pill' }, 'Extraíble') : null,
+  ].filter(Boolean) : [];
+  const need = () => { if (!t.unlock) { toast('Elige un disco o medio extraíble.', 'error'); return null; } return state.disks.find((x) => x.id === t.unlock.diskId); };
+  return h('div', { class: 'card', id: 'tool-unlock', style: { gridColumn: '1 / -1' } },
+    h('h2', {}, icon('unlock'), ' Quitar solo lectura y reparar unidades RAW'),
+    h('p', { class: 'muted' }, 'Para discos duros, memorias USB y tarjetas SD que Windows, Linux o macOS montan como «solo lectura» o que aparecen como RAW (sin formato reconocido) y piden formatear. El diagnóstico no modifica nada.'),
+    targetChoices({ data: t, key: 'unlock', allowPart: false, onChange: () => refreshView() }),
+    pills.length ? h('div', { class: 'row', style: { marginTop: '12px', flexWrap: 'wrap', gap: '6px' } }, ...pills) : null,
+    h('div', { class: 'row', style: { marginTop: '12px', flexWrap: 'wrap' } },
+      h('button', { class: 'btn', title: 'Revisa el estado de escritura y el encabezado de cada partición sin cambiar nada', onClick: () => { const x = need(); if (x) unlockDiagnose(x); } }, icon('search'), 'Diagnosticar'),
+      h('button', { class: 'btn primary', title: 'Quita el atributo de solo lectura del disco y sus volúmenes, y vuelve a montarlos en escritura', onClick: () => { const x = need(); if (x) unlockReadOnly(x); } }, icon('unlock'), 'Quitar solo lectura'),
+      h('button', { class: 'btn primary', title: 'Recupera el sistema de archivos de las particiones RAW desde la copia del sector de arranque', onClick: () => { const x = need(); if (x) unlockRaw(x); } }, icon('shield'), 'Reparar unidad RAW')),
+    h('p', { class: 'faint', style: { marginTop: '10px', fontSize: '12px' } }, 'Antes de escribir se guarda una copia de los sectores que se modifican. Si el bloqueo es físico (interruptor de la tarjeta SD o memoria dañada), el diagnóstico te lo indicará: eso no se puede quitar por software.'));
+}
+
+function unlockDiagnose(d) {
+  startJob({ type: 'unlock-diagnose', diskId: d.id }, { title: `Diagnóstico: ${d.model}`, elevated: true, kind: 'check' }, (ev) => {
+    if (!ev.ok) return modal({ title: 'No se pudo diagnosticar', body: h('div', { class: 'notice danger' }, ev.error || 'Error desconocido'), buttons: [{ label: 'Cerrar' }] });
+    const r = ev.result;
+    const ro = r.readOnly || r.policy;
+    const restorable = r.partitions.filter((p) => p.restorable);
+    const lost = r.partitions.filter((p) => !p.restorable && !p.encrypted);
+    const line = (ok, title, sub) => h('div', { class: 'list-item' }, h('span', { class: `dot ${ok ? 'ok' : 'warn'}`, style: ok ? {} : { background: 'var(--danger)', boxShadow: '0 0 0 3px var(--danger-soft)' } }), h('div', { class: 'grow' }, h('div', { class: 'title' }, title), sub ? h('div', { class: 'sub' }, sub) : null));
+    const body = h('div', {},
+      line(!ro, ro ? 'El disco está en solo lectura' : 'El disco admite escritura',
+        r.hardware ? 'El bloqueo viene del propio dispositivo (interruptor o protección del hardware).' : r.policy ? 'Una directiva de Windows protege contra escritura las unidades extraíbles.' : ro ? 'El atributo de solo lectura está activado en el sistema.' : null),
+      r.offline ? line(false, 'El disco está fuera de línea', 'Se pondrá en línea al quitar el solo lectura.') : null,
+      ...r.mountedRO.map((m) => line(false, `${m.label} está montado en solo lectura`, `${m.mountpoint} · ${m.fs || ''}`)),
+      ...r.partitions.map((p) => line(false, `${p.label}: partición RAW (${fmtBytes(p.size)})`,
+        p.encrypted ? `Está cifrada con ${SIG_NAME[p.signature]}; no es un daño. Desbloquéala con su clave.`
+          : p.restorable ? `Encabezado: ${SIG_NAME[p.signature] || p.signature}. Hay una copia válida del sector de arranque ${p.restorable.toUpperCase()}: se puede recuperar sin perder datos.`
+            : `Encabezado: ${SIG_NAME[p.signature] || p.signature}. No hay copia del sector de arranque: recupera los datos y después formatea.`)),
+      ...r.notes.map((n) => line(false, 'Disco RAW', n)),
+      !ro && !r.mountedRO.length && !r.partitions.length && !r.rawDisk && !r.offline ? h('div', { class: 'notice info', style: { marginTop: '10px' } }, 'No se encontraron problemas de solo lectura ni particiones RAW.') : null);
+    modal({
+      title: `Diagnóstico de ${r.disk.model}`, wide: true, body,
+      buttons: [{ label: 'Cerrar' },
+        ro || r.offline || r.mountedRO.length ? { label: 'Quitar solo lectura', kind: 'primary', onClick: () => unlockReadOnly(d) } : null,
+        restorable.length ? { label: 'Reparar RAW', kind: 'primary', onClick: () => unlockRaw(d) } : null,
+        lost.length || r.rawDisk ? { label: 'Formatear…', kind: 'danger', onClick: () => rawFormatDialog(d, r.rawDisk ? null : lost) } : null].filter(Boolean),
+    });
+  });
+}
+
+function unlockReadOnly(d) {
+  startJob({ type: 'unlock-readonly', diskId: d.id }, { title: `Quitar solo lectura: ${d.model}`, elevated: true, kind: 'check' }, async (ev) => {
+    await loadDisks(true);
+    if (!ev.ok) return modal({ title: 'No se pudo quitar el solo lectura', body: h('div', { class: 'notice danger' }, ev.error || 'Error desconocido'), buttons: [{ label: 'Cerrar' }] });
+    const r = ev.result;
+    modal({ title: r.ok ? 'Solo lectura quitado' : 'La unidad sigue en solo lectura',
+      body: h('div', {}, h('div', { class: `notice ${r.ok ? 'info' : 'danger'}`, style: { marginBottom: '10px' } }, r.ok ? 'El disco y sus volúmenes ya admiten escritura.' : 'No se pudo quitar el bloqueo desde el sistema.'),
+        ...r.notes.map((n) => h('p', {}, n))),
+      buttons: [{ label: 'Cerrar' }] });
+    if (state.view === 'tools') refreshView();
+  });
+}
+
+function unlockRaw(d) {
+  const st = diskStatus(d);
+  if (st.noTable) return rawFormatDialog(d, null);
+  if (!st.raw.length) return toast('Este disco no tiene particiones RAW. Usa «Diagnosticar» para revisarlo a fondo.');
+  startJob({ type: 'unlock-raw', diskId: d.id, undoDir: state.info.undoDir }, { title: `Reparar RAW: ${d.model}`, elevated: true, kind: 'check' }, async (ev) => {
+    await loadDisks(true);
+    if (!ev.ok) return modal({ title: 'No se pudo reparar', body: h('div', { class: 'notice danger' }, ev.error || 'Error desconocido'), buttons: [{ label: 'Cerrar' }] });
+    const r = ev.result;
+    const failed = r.results.filter((x) => !x.ok && x.start != null);
+    modal({ title: r.ok ? 'Unidad recuperada' : 'Reparación terminada con avisos', wide: true,
+      body: h('div', {}, ...r.results.map((x) => h('div', { class: 'list-item' }, h('span', { class: `dot ${x.ok ? 'ok' : 'warn'}` }), h('div', { class: 'grow' }, h('div', { class: 'title' }, x.label), h('div', { class: 'sub' }, x.message), x.undo ? h('div', { class: 'sub mono' }, `Copia para deshacer: ${x.undo}`) : null))),
+        ...r.notes.map((n) => h('p', { class: 'muted' }, n))),
+      buttons: [{ label: 'Cerrar' }, failed.length ? { label: 'Formatear…', kind: 'danger', onClick: () => rawFormatDialog(d, failed.map((f) => ({ start: f.start, label: f.label }))) } : null].filter(Boolean) });
+    if (state.view === 'tools') refreshView();
+  });
+}
+
+/** Formatea particiones RAW irrecuperables (o inicializa un disco sin tabla) mediante la cola de pendientes. */
+function rawFormatDialog(d, parts) {
+  const fss = (state.info.fileSystems || ['exfat', 'ntfs', 'fat32']).filter((f) => ['exfat', 'ntfs', 'fat32', 'ext4', 'apfs', 'hfs+'].includes(f));
+  const data = { fs: fss.includes('exfat') ? 'exfat' : fss[0], label: d.removable ? 'USB' : 'Datos' };
+  const body = h('div', {},
+    h('div', { class: 'notice danger', style: { marginBottom: '12px' } }, 'Formatear borra el contenido. Si la unidad tenía archivos importantes, recupéralos antes con una herramienta de recuperación de datos (por ejemplo RecuperaDatos-MX).'),
+    h('p', {}, parts ? `Particiones: ${parts.map((p) => p.label).join(', ')}` : `Se creará una tabla de particiones nueva y una partición que ocupa todo ${d.model} (${fmtBytes(d.size)}).`),
+    h('div', { class: 'field' }, h('label', {}, 'Sistema de archivos'),
+      h('select', { onChange: (e) => { data.fs = e.target.value; } }, fss.map((f) => h('option', { value: f, selected: f === data.fs }, fsName(f) + (f === 'exfat' ? ' (compatible con Windows, Mac y Linux)' : ''))))),
+    h('div', { class: 'field' }, h('label', {}, 'Etiqueta'), h('input', { type: 'text', value: data.label, maxlength: 11, onInput: (e) => { data.label = e.target.value; } })));
+  modal({ title: 'Formatear la unidad RAW', body, buttons: [{ label: 'Cancelar' }, { label: 'Añadir a pendientes', kind: 'danger', onClick: async () => {
+    if (parts) {
+      for (const p of parts) {
+        const part = d.partitions.find((x) => Math.abs(x.start - p.start) < MiB);
+        if (part) await queue({ kind: 'format', diskId: d.id, partition: part, fs: data.fs, label: data.label });
+      }
+    } else {
+      const style = d.size > 2 * 1024 ** 4 || !d.removable ? 'gpt' : 'mbr';
+      if (await queue({ kind: 'init', diskId: d.id, style })) {
+        await queue({ kind: 'create', diskId: d.id, start: MiB, size: Math.floor((d.size - 2 * MiB) / MiB) * MiB, fs: data.fs, label: data.label });
+      }
+    }
+    toast('Revisa las operaciones pendientes y pulsa Aplicar.');
+    go('disks');
+  } }] });
 }
 
 function runCheck(target, repair) {

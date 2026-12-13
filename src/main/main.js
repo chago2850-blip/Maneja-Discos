@@ -109,6 +109,7 @@ function registerIpc() {
     fileSystems: platform.current().fileSystems,
     algorithms: wipe.ALGORITHMS.map(({ id, name, passes, note }) => ({ id, name, passes: passes.length, note })),
     strategies: scheduler.STRATEGIES,
+    undoDir: path.join(app.getPath('userData'), 'copias-sector-arranque'),
     missingTools: process.platform === 'linux'
       ? ['parted', 'sfdisk', 'sgdisk', 'mkfs.ntfs', 'mkfs.vfat', 'mkfs.exfat', 'pkexec'].filter((t) => !which(t) && !fs.existsSync(`/usr/sbin/${t}`) && !fs.existsSync(`/sbin/${t}`))
       : [],

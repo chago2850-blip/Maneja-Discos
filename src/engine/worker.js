@@ -28,6 +28,7 @@ const filebackup = require('./filebackup');
 const wipe = require('./wipe');
 const surface = require('./surface');
 const BS = require('./backupset');
+const unlock = require('./unlock');
 
 async function resolveTarget(t) {
   // t: { kind:'disk'|'partition'|'file', diskId?, partStart?, path? }
@@ -69,6 +70,15 @@ async function runJob(job, emit, isCancelled) {
 
     case 'trim':
       return partition.trim(job.diskId, job.partStart, emit);
+
+    case 'unlock-diagnose':
+      return unlock.diagnose(job.diskId, emit);
+
+    case 'unlock-readonly':
+      return unlock.clearReadOnly(job.diskId, emit);
+
+    case 'unlock-raw':
+      return unlock.repairRaw(job.diskId, job.partStart ?? null, job.undoDir || (process.argv[3] ? require('path').dirname(process.argv[3]) : os.tmpdir()), emit);
 
     case 'image-backup': {
       let source;
