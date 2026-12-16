@@ -390,9 +390,9 @@ const shownDisks = () => (state.showNew && state.ops.length ? simulate(state.dis
 // ---------------------------------------------------------------- navegación
 // Cada entrada: [vista, etiqueta, icono, colores del icono tipo app]
 const TILE = {
-  home: ['#ffb45e', '#f2622b'], disks: ['#5cbcff', '#1d6ce3'], backups: ['#b993ff', '#6b42e3'], schedules: null,
-  clone: ['#55e3c3', '#0e9f9c'], wipe: ['#ff7f8e', '#e2344e'], tools: ['#aeb5bf', '#5b6370'], activity: ['#71e47e', '#1fa548'],
-  settings: ['#cfd3da', '#7c8592'], optimize: ['#ffd25e', '#f0a000'], health: ['#ff8fa3', '#e8365d'], space: ['#7fd0ff', '#2a8ef0'],
+  home: ['#6fb0ff', '#2563f5'], disks: ['#5fd2ff', '#1a7fe6'], backups: ['#a993ff', '#5b3ee0'], schedules: null,
+  clone: ['#4fe3d0', '#0b98a8'], wipe: ['#ff8197', '#e2344e'], tools: ['#9fb1d6', '#4a5d8f'], activity: ['#62e29a', '#10a060'],
+  settings: ['#b8c4de', '#64739b'], optimize: ['#ffd062', '#f08c00'], health: ['#ff8fb0', '#e2366a'], space: ['#7ac8ff', '#3a6bff'],
 };
 const NAV = [
   { section: 'General' },
