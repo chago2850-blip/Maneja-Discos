@@ -24,7 +24,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { execFileSync } = require('child_process');
+const { spawnSync, execFileSync } = require('child_process');
 
 const imaging = require('../src/engine/imaging');
 const filebackup = require('../src/engine/filebackup');
@@ -343,6 +343,12 @@ test('dispositivo real: inicializar, crear, formatear, etiquetar, redimensionar,
       { kind: 'create', diskId: dev, start: f.start + 200 * 1024 * 1024, size: 150 * 1024 * 1024, fs: 'ntfs', label: 'WINDOWS' },
     ], emit);
     disk = await find();
+    // udev puede tardar en publicar el tipo del sistema de archivos recién creado
+    for (let i = 0; i < 20 && disk.partitions.some((p) => !p.fs); i++) {
+      spawnSync('udevadm', ['trigger', '--settle', dev]); spawnSync('udevadm', ['settle']);
+      await new Promise((r) => setTimeout(r, 250));
+      disk = await find();
+    }
     assert.deepStrictEqual(disk.partitions.map((p) => p.fs), ['ext4', 'ntfs']);
     assert.deepStrictEqual(disk.partitions.map((p) => p.label), ['LINUX', 'WINDOWS']);
 
