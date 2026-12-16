@@ -275,6 +275,22 @@ function plan(op, disk) {
       P('udevadm', ['settle'], { ignoreError: true });
       break;
     }
+    case 'move': {
+      if (part.mountpoint) P('umount', [part.path]);
+      if (part.flags && part.flags.swap) P('swapoff', [part.path], { ignoreError: true });
+      steps.push({ js: 'movePartition', device: disk.path, start: part.start, size: part.size, newStart: op.newStart, sectorSize: disk.sectorSize, diskSize: disk.size,
+        note: `Mover ${part.path} (copia de datos por bloques y actualización de la tabla)` });
+      P('partprobe', [disk.path], { ignoreError: true });
+      P('udevadm', ['settle'], { ignoreError: true });
+      break;
+    }
+    case 'recover': {
+      steps.push({ js: 'addEntry', device: disk.path, start: op.start, size: op.size, fs: op.fs, label: op.label, sectorSize: disk.sectorSize, diskSize: disk.size,
+        note: 'Añadir la partición recuperada a la tabla (los datos no se tocan)' });
+      P('partprobe', [disk.path], { ignoreError: true });
+      P('udevadm', ['settle'], { ignoreError: true });
+      break;
+    }
     case 'letter':
       throw new Error('Las letras de unidad solo existen en Windows. En Linux usa el punto de montaje.');
     default:

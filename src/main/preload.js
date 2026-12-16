@@ -43,5 +43,5 @@ contextBridge.exposeInMainWorld('md', {
   },
   dialog: { openDir: call('dialog:openDir'), openPaths: call('dialog:openPaths'), openFile: call('dialog:openFile'), saveFile: call('dialog:saveFile') },
   file: { saveText: call('file:saveText') },
-  shell: { open: call('shell:open'), show: call('shell:show'), external: call('shell:external') },
+  shell: { open: call('shell:open'), show: call('shell:show'), external: call('shell:external'), trash: call('shell:trash') },
 });

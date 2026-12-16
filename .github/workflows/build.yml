@@ -19,12 +19,28 @@ jobs:
         with:
           node-version: 20
       - name: Herramientas de disco
-        run: sudo apt-get update -q && sudo apt-get install -y -q parted fdisk gdisk dosfstools ntfs-3g exfatprogs e2fsprogs
+        run: sudo apt-get update -q && sudo apt-get install -y -q parted fdisk gdisk dosfstools ntfs-3g exfatprogs e2fsprogs xfsprogs smartmontools
       - name: Pruebas del motor (con dispositivos loop reales)
-        run: sudo env "PATH=$PATH" MD_INCLUDE_LOOP=1 node --test test/engine.test.js test/unlock.test.js
+        run: sudo env "PATH=$PATH" MD_INCLUDE_LOOP=1 node --test test/engine.test.js test/unlock.test.js test/advanced.test.js
+
+  test-plataformas:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Pruebas en el sistema real (FSCTL, S.M.A.R.T., Windows 11, limpieza)
+        env:
+          MD_PLATFORM_TESTS: '1'
+        run: node --test test/platform.test.js
 
   build:
-    needs: test
+    needs: [test, test-plataformas]
     strategy:
       fail-fast: false
       matrix:

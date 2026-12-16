@@ -25,6 +25,7 @@ const KIND_TITLE = {
   init: 'Inicializar disco', create: 'Crear partición', format: 'Formatear', delete: 'Eliminar partición',
   label: 'Cambiar etiqueta', letter: 'Cambiar letra', resize: 'Redimensionar', active: 'Marcar activa',
   hide: 'Ocultar/mostrar', convert: 'Convertir tabla de particiones', primary: 'Convertir en primaria',
+  move: 'Mover partición', recover: 'Recuperar partición',
 };
 
 function describe(op) {
@@ -38,6 +39,8 @@ function describe(op) {
     case 'init': case 'convert': return `${t} ${op.diskId} a ${op.style.toUpperCase()}${op.kind === 'convert' ? ' (sin borrar datos)' : ''}`;
     case 'primary': return `${t} la partición lógica ${target}`;
     case 'letter': return `${t} de ${target} a ${op.letter ? `${op.letter}:` : '(ninguna)'}`;
+    case 'move': return `Mover ${target} ${op.newStart > op.partition.start ? 'a la derecha' : 'a la izquierda'} ${(Math.abs(op.newStart - op.partition.start) / 1e6).toFixed(0)} MB`;
+    case 'recover': return `Recuperar partición ${String(op.fs || '').toUpperCase()} de ${(op.size / 1e9).toFixed(1)} GB${op.label ? ` "${op.label}"` : ''} en ${op.diskId}`;
     default: return `${t} ${target}`;
   }
 }
@@ -74,6 +77,23 @@ function validate(op, disk) {
       throw new Error('La nueva partición no cabe en el espacio libre seleccionado.');
     }
     if (op.size < MiB) throw new Error('La partición debe tener al menos 1 MB.');
+  }
+  if (op.kind === 'move') {
+    const p = op.partition;
+    if (sys) throw new Error('No se pueden mover particiones del disco del sistema en uso. Hazlo desde un medio de arranque.');
+    if (p.flags && (p.flags.system || p.flags.boot)) throw new Error('No se puede mover la partición del sistema o de arranque en uso.');
+    if (disk.partitionStyle === 'mbr' && p.flags && p.flags.logical) throw new Error('Solo se pueden mover particiones primarias en discos MBR.');
+    if (op.newStart % 4096) throw new Error('La nueva posición debe estar alineada a 4 KiB.');
+    const end = op.newStart + p.size;
+    const ok = op.newStart >= p.start
+      ? disk.free.some((f) => Math.abs(f.start - (p.start + p.size)) < MiB && end <= f.start + f.size + 4096)
+      : disk.free.some((f) => Math.abs(f.start + f.size - p.start) < MiB && op.newStart >= f.start - 4096);
+    if (!ok && op.newStart !== p.start) throw new Error('No hay espacio libre contiguo suficiente para mover la partición a esa posición.');
+  }
+  if (op.kind === 'recover') {
+    if (!disk.free.some((f) => op.start >= f.start - MiB && op.start + op.size <= f.start + f.size + MiB)) {
+      throw new Error('La partición encontrada ya no cabe en el espacio libre (quizá se creó otra partición encima).');
+    }
   }
   if (op.kind === 'resize') {
     const p = op.partition;
@@ -113,7 +133,11 @@ function execJsStep(step, emit) {
   if (step.js === 'gptToMbr') r = ptable.gptToMbr(step.device, opts);
   else if (step.js === 'mbrToGpt') r = ptable.mbrToGpt(step.device, opts);
   else if (step.js === 'logicalToPrimary') r = ptable.logicalToPrimary(step.device, step.start, opts);
-  else throw new Error(`Paso interno desconocido: ${step.js}`);
+  else if (step.js === 'addEntry') r = ptable.addPartition(step.device, { startBytes: step.start, sizeBytes: step.size, fs: step.fs, name: step.label }, opts);
+  else if (step.js === 'movePartition') {
+    r = ptable.movePartition(step.device, { startBytes: step.start, sizeBytes: step.size, newStartBytes: step.newStart }, opts,
+      (done, total) => emit({ type: 'progress', pct: (100 * done) / total, done, total, message: `Moviendo datos… ${(done / 1e9).toFixed(2)} de ${(total / 1e9).toFixed(2)} GB` }));
+  } else throw new Error(`Paso interno desconocido: ${step.js}`);
   if (r && r.skipped && r.skipped.length) emit({ type: 'log', message: `Se omitieron particiones sin equivalente en MBR: ${r.skipped.join(', ')}` });
   return r;
 }

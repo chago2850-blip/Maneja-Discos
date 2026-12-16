@@ -190,6 +190,19 @@ function plan(op, disk) {
       });
       break;
     }
+    case 'move':
+    case 'recover': {
+      if (disk.isSystem) throw new Error('No se puede cambiar la tabla del disco de arranque de macOS en uso.');
+      const js = op.kind === 'move'
+        ? { js: 'movePartition', start: part.start, size: part.size, newStart: op.newStart, note: `Mover ${part.id} (copia de datos y actualización de la tabla)` }
+        : { js: 'addEntry', start: op.start, size: op.size, fs: op.fs, label: op.label, note: 'Añadir la partición recuperada a la tabla (los datos no se tocan)' };
+      steps.push({
+        ...js, device: disk.rawPath, sectorSize: disk.sectorSize, diskSize: disk.size,
+        before: [{ cmd: DISKUTIL, args: ['unmountDisk', 'force', disk.id] }],
+        after: [{ cmd: DISKUTIL, args: ['mountDisk', disk.id], ignoreError: true }],
+      });
+      break;
+    }
     case 'active':
     case 'hide':
     case 'letter':

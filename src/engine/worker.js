@@ -29,6 +29,12 @@ const wipe = require('./wipe');
 const surface = require('./surface');
 const BS = require('./backupset');
 const unlock = require('./unlock');
+const optimize = require('./optimize');
+const health = require('./health');
+const space = require('./space');
+const advanced = require('./advanced');
+const recover = require('./recover');
+const { MiB } = require('./util');
 
 async function resolveTarget(t) {
   // t: { kind:'disk'|'partition'|'file', diskId?, partStart?, path? }
@@ -70,6 +76,55 @@ async function runJob(job, emit, isCancelled) {
 
     case 'trim':
       return partition.trim(job.diskId, job.partStart, emit);
+
+    case 'optimize-analyze':
+      return optimize.analyze(job.diskId, job.partStart, { seconds: job.seconds }, emit);
+
+    case 'optimize-run':
+      return optimize.optimize(job.diskId, job.partStart, job.method, { priority: job.priority }, emit);
+
+    case 'optimize-auto-get':
+      return optimize.autoGet();
+
+    case 'optimize-auto-set':
+      return optimize.autoSet(!!job.enabled, emit);
+
+    case 'health-read':
+      return health.read({ tempLimit: job.tempLimit }, emit);
+
+    case 'junk-scan':
+      return space.junkScan({}, emit);
+
+    case 'junk-clean':
+      return space.junkClean({ ids: job.ids || [] }, emit);
+
+    case 'space-explore':
+      return space.explore({ root: job.root }, emit);
+
+    case 'duplicates':
+      return space.duplicates({ roots: job.roots || [], minSize: job.minSize }, emit, isCancelled);
+
+    case 'win11-check':
+      return advanced.win11Check({}, emit);
+
+    case 'boot-repair':
+      return advanced.bootRepair({ diskId: job.diskId, partStart: job.partStart }, emit);
+
+    case 'fs-convert':
+      return advanced.convertFs({ diskId: job.diskId, partStart: job.partStart, fs: job.fs, tempDir: job.tempDir }, emit);
+
+    case 'merge':
+      return advanced.merge({ diskId: job.diskId, aStart: job.aStart, bStart: job.bStart }, emit);
+
+    case 'recover-scan': {
+      const disk = (await platform.current().listDisks()).find((d) => d.id === job.diskId);
+      if (!disk) throw new Error('El disco ya no está conectado.');
+      const regions = job.whole ? [{ start: 0, size: disk.size }] : disk.free.filter((f) => f.size >= MiB);
+      if (!regions.length) return { found: [], regions: 0 };
+      const found = recover.scan(disk.rawPath || disk.path, regions, { mode: job.mode, diskSize: disk.size, cancelled: isCancelled,
+        onProgress: (d, t, n) => emit({ type: 'progress', pct: (100 * d) / t, done: d, total: t, message: `Buscando particiones… ${n} encontradas` }) });
+      return { found: found.filter((f) => !disk.partitions.some((p) => Math.abs(p.start - f.start) < MiB)), regions: regions.length };
+    }
 
     case 'unlock-diagnose':
       return unlock.diagnose(job.diskId, emit);

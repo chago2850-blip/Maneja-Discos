@@ -174,6 +174,13 @@ function plan(op, disk) {
       else if (disk.isSystem) throw new Error('El disco del sistema en uso no se puede convertir a MBR. Hazlo desde un medio de arranque.');
       else S.push(rawTableStep(disk, { js: op.style === 'mbr' ? 'gptToMbr' : 'mbrToGpt', note: `Convertir la tabla a ${op.style.toUpperCase()} sin borrar datos` }));
       break;
+    case 'move':
+      S.push(rawTableStep(disk, { js: 'movePartition', start: part.start, size: part.size, newStart: op.newStart, note: `Mover la partición ${part.number} (copia de datos y actualización de la tabla)` }));
+      break;
+    case 'recover':
+      if (disk.isSystem) throw new Error('No se puede modificar la tabla del disco del sistema en uso.');
+      S.push(rawTableStep(disk, { js: 'addEntry', start: op.start, size: op.size, fs: op.fs, label: op.label, note: 'Añadir la partición recuperada a la tabla (los datos no se tocan)' }));
+      break;
     case 'primary':
       if (disk.isSystem) throw new Error('No se puede cambiar la tabla del disco del sistema en uso.');
       S.push(rawTableStep(disk, { js: 'logicalToPrimary', start: part.start, note: `Convertir la partición ${part.number} en primaria` }));

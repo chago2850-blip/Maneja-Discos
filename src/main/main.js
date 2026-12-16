@@ -231,6 +231,10 @@ function registerIpc() {
   });
   ipcMain.handle('shell:open', (_e, p) => shell.openPath(p));
   ipcMain.handle('shell:show', (_e, p) => shell.showItemInFolder(p));
+  ipcMain.handle('shell:trash', async (_e, p) => {
+    if (typeof p !== 'string' || !path.isAbsolute(p)) return false;
+    try { await shell.trashItem(p); return true; } catch { return false; }
+  });
   ipcMain.handle('shell:external', (_e, url) => shell.openExternal(url));
 }
 
