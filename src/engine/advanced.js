@@ -304,7 +304,8 @@ async function merge({ diskId, aStart, bStart }, emit) {
   try {
     const stB = treeStats(mB.root);
     const s = fs.statfsSync(mA.root);
-    if (s.bavail * s.bsize < stB.bytes + 512 * MiB) throw new Error(`No hay espacio en «${A.label || A.id}» para los ${(stB.bytes / 1e9).toFixed(1)} GB de la otra partición. Libera espacio primero.`);
+    const margin = Math.min(512 * MiB, Math.max(8 * MiB, Math.round((A.size || 0) * 0.02)));
+    if (s.bavail * s.bsize < stB.bytes + margin) throw new Error(`No hay espacio en «${A.label || A.id}» para los ${(stB.bytes / 1e9).toFixed(1)} GB de la otra partición. Libera espacio primero.`);
     const folder = path.join(mA.root, (B.label || `Particion ${B.number || ''}`).replace(/[\\/:*?"<>|]/g, '_').trim() || 'Particion combinada');
     if (fs.existsSync(folder) && fs.readdirSync(folder).length) throw new Error(`Ya existe la carpeta «${folder}». Renómbrala y vuelve a intentarlo.`);
     await copyTree(mB.root, folder, emit, `1/3 Copiando el contenido de «${B.label || B.id}»`);
