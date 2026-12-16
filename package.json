@@ -1,7 +1,7 @@
 {
   "name": "maneja-discos",
   "productName": "Maneja Discos",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Gestor de discos libre y de código abierto (GPL-3.0): copias de seguridad, particiones, clonado y borrado seguro para Windows, Linux y macOS.",
   "main": "src/main/main.js",
   "homepage": "https://github.com/chago2850-blip/Maneja-Discos",
@@ -12,7 +12,7 @@
   "license": "GPL-3.0-or-later",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/engine.test.js test/unlock.test.js",
+    "test": "node --test test/engine.test.js test/unlock.test.js test/advanced.test.js",
     "dist": "electron-builder --publish never",
     "dist:win": "electron-builder --win --publish never",
     "dist:mac": "electron-builder --mac --arm64 --publish never && electron-builder --mac --x64 --publish never",

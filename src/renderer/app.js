@@ -78,6 +78,21 @@ const ICONS = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   code: '<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>',
   usb: '<path d="M12 2v14"/><circle cx="12" cy="19" r="3"/><path d="M7 7v3l5 3 5-3V6"/><rect x="15" y="4" width="4" height="3"/><circle cx="7" cy="6" r="1.5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  zap: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/><path d="M3 12h4l2-3 3 6 2-3h7"/>',
+  pie: '<path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
+  split: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M12 4v16"/><path d="M8 12h-2M18 12h-2"/>',
+  merge: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 12h6M13 10l2 2-2 2M11 10l-2 2 2 2"/>',
+  move: '<path d="M5 12h14M15 8l4 4-4 4M9 8l-4 4 4 4"/>',
+  align: '<path d="M4 4v16M20 4v16"/><rect x="7" y="9" width="10" height="6" rx="1"/>',
+  win: '<rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/>',
+  boot: '<path d="M12 2v10"/><path d="M5.6 6.6a8 8 0 1 0 12.8 0"/>',
+  thermo: '<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/>',
+  broom: '<path d="M14 4l6 6"/><path d="M11 7l6 6-7 7H4v-6z"/><path d="M8 14l2 2"/>',
+  dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/>',
+  convertfs: '<path d="M4 7h11l-3-3M20 17H9l3 3"/>',
   chevron: '<path d="M6 9l6 6 6-6"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path d="M15 10l-2 2 2 2"/>',
   gauge: '<path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 13l4-5"/>',
@@ -307,6 +322,16 @@ function mergeFree(list) {
   }
   return out.filter((f) => f.size >= MiB);
 }
+function carveFree(free, start, size) {
+  const out = [];
+  for (const f of free) {
+    const fe = f.start + f.size; const e = start + size;
+    if (e <= f.start || start >= fe) { out.push(f); continue; }
+    if (start - f.start >= MiB) out.push({ start: f.start, size: start - f.start });
+    if (fe - e >= MiB) out.push({ start: e, size: fe - e });
+  }
+  return out;
+}
 function simulate(disks, ops) {
   const ds = clone(disks);
   ops.forEach((op, i) => {
@@ -336,6 +361,16 @@ function simulate(disks, ops) {
       case 'letter': if (p) { p.letter = op.letter || null; p.pending = true; } break;
       case 'active': if (p) { p.flags = { ...p.flags, active: op.value }; p.pending = true; } break;
       case 'hide': if (p) { p.flags = { ...p.flags, hidden: op.value }; p.pending = true; } break;
+      case 'move': if (p) {
+        d.free = carveFree(mergeFree([...d.free, { start: p.start, size: p.size }]), op.newStart, p.size);
+        p.start = op.newStart; p.pending = true;
+        break;
+      }
+      case 'recover': {
+        d.partitions.push({ id: `recuperada-${i}`, start: op.start, size: op.size, fs: op.fs, label: op.label, pending: true, flags: {} });
+        d.free = carveFree(d.free, op.start, op.size);
+        break;
+      }
       case 'resize': if (p) {
         const end = p.start + p.size;
         const delta = op.size - p.size;
@@ -357,7 +392,7 @@ const shownDisks = () => (state.showNew && state.ops.length ? simulate(state.dis
 const TILE = {
   home: ['#ffb45e', '#f2622b'], disks: ['#5cbcff', '#1d6ce3'], backups: ['#b993ff', '#6b42e3'], schedules: null,
   clone: ['#55e3c3', '#0e9f9c'], wipe: ['#ff7f8e', '#e2344e'], tools: ['#aeb5bf', '#5b6370'], activity: ['#71e47e', '#1fa548'],
-  settings: ['#cfd3da', '#7c8592'],
+  settings: ['#cfd3da', '#7c8592'], optimize: ['#ffd25e', '#f0a000'], health: ['#ff8fa3', '#e8365d'], space: ['#7fd0ff', '#2a8ef0'],
 };
 const NAV = [
   { section: 'General' },
@@ -367,6 +402,10 @@ const NAV = [
   ['schedules', 'Tareas programadas', 'calendar'],
   ['clone', 'Copiar y migrar', 'copy'],
   ['wipe', 'Borrado seguro', 'eraser'],
+  { section: 'Rendimiento' },
+  ['optimize', 'Optimizar', 'zap'],
+  ['health', 'Salud S.M.A.R.T.', 'heart'],
+  ['space', 'Espacio', 'pie'],
   { section: 'Sistema' },
   ['tools', 'Herramientas', 'tools'],
   ['activity', 'Actividad', 'activity'],
@@ -376,7 +415,9 @@ const NAV = [
 const TOOLS_SUB = [
   ['tool-surface', 'Prueba de superficie', 'gauge', ['#ffb45e', '#f2622b']],
   ['tool-check', 'Comprobar sistema de archivos', 'shield', ['#5cbcff', '#1d6ce3']],
+  ['tool-recover', 'Recuperar particiones perdidas', 'radar', ['#55e3c3', '#0e9f9c']],
   ['tool-unlock', 'Solo lectura y unidades RAW', 'unlock', ['#ffd166', '#f08c00']],
+  ['tool-win11', 'Compatibilidad con Windows 11', 'win', ['#5cbcff', '#1d6ce3']],
   ['tool-boot', 'Medio de arranque', 'usb', ['#b993ff', '#6b42e3']],
   ['tool-other', 'Otras herramientas', 'code', ['#aeb5bf', '#5b6370']],
 ];
@@ -387,6 +428,9 @@ const TITLES = {
   schedules: ['Tareas programadas', 'Copias automáticas con estrategia y retención'],
   clone: ['Copiar y migrar', 'Clona un disco o una partición a otro destino'],
   wipe: ['Borrado seguro', 'Destruye datos de forma irrecuperable con algoritmos estándar'],
+  optimize: ['Optimizar', 'Desfragmentación inteligente, consolidación del espacio libre y optimización de SSD'],
+  health: ['Salud S.M.A.R.T.', 'Estado, temperatura y desgaste de tus discos, con alertas'],
+  space: ['Espacio', 'Limpieza de archivos basura, qué ocupa más y archivos duplicados'],
   tools: ['Herramientas', 'Prueba de superficie, comprobación del sistema de archivos, TRIM y medios de arranque'],
   activity: ['Actividad', 'Operaciones en curso e historial'],
   settings: ['Ajustes', 'Preferencias de Maneja Discos'],
@@ -554,7 +598,7 @@ async function refreshView(animate = false) {
   const actions = document.getElementById('topbar-actions');
   actions.replaceChildren();
   const content = document.getElementById('content');
-  const views = { home: viewHome, disks: viewDisks, backups: viewBackups, schedules: viewSchedules, clone: viewClone, wipe: viewWipe, tools: viewTools, activity: viewActivity, settings: viewSettings };
+  const views = { home: viewHome, disks: viewDisks, backups: viewBackups, schedules: viewSchedules, clone: viewClone, wipe: viewWipe, tools: viewTools, activity: viewActivity, settings: viewSettings, optimize: viewOptimize, health: viewHealth, space: viewSpace };
   try {
     const node = await views[state.view](actions);
     content.replaceChildren(node);
@@ -713,6 +757,8 @@ function propsPanel(disks) {
         act('backup', 'Copia de seguridad del disco', () => backupWizard({ kind: 'image', source: { kind: 'disk', diskId: d.id } })),
         act('copy', 'Clonar el disco', () => { state.clonePreset = { source: { kind: 'disk', diskId: d.id } }; go('clone'); }),
         act('gauge', 'Prueba de superficie', () => { state.toolsPreset = { kind: 'disk', diskId: d.id }; go('tools'); }),
+        act('heart', 'Salud S.M.A.R.T.', () => { state.healthFocus = d.id; go('health'); }),
+        act('radar', 'Recuperar particiones perdidas…', () => recoverDialog(realDisk || d), { disabled: d.isSystem && state.info.platform !== 'linux' }),
         h('div', { class: 'section-label' }, 'Tabla de particiones'),
         act('layers', 'Inicializar (nueva tabla GPT/MBR)…', () => opInit(realDisk), { danger: true, disabled: d.isSystem }),
         act('swap', d.partitionStyle === 'gpt' ? 'Convertir a MBR (sin borrar)…' : 'Convertir a GPT (sin borrar)…', () => opConvert(realDisk || d), { disabled: !['gpt', 'mbr'].includes(d.partitionStyle) || !convertAllowed(d) }),
@@ -725,7 +771,8 @@ function propsPanel(disks) {
     return h('div', { class: 'card props' },
       h('h2', {}, 'Espacio sin asignar'),
       h('dl', {}, h('dt', {}, 'Tamaño'), h('dd', {}, fmtBytes(f.size)), h('dt', {}, 'Inicio'), h('dd', {}, `${(f.start / MiB).toFixed(0)} MiB`), h('dt', {}, 'Disco'), h('dd', {}, d.model)),
-      h('div', { class: 'actions' }, act('plus', 'Crear partición…', () => opCreate(d, f))));
+      h('div', { class: 'actions' }, act('plus', 'Crear partición…', () => opCreate(d, f)),
+        act('radar', 'Buscar particiones perdidas aquí…', () => recoverDialog(realDisk || d))));
   }
 
   const p = d.partitions.find((x) => Math.abs(x.start - s.start) < MiB);
@@ -759,7 +806,9 @@ function propsPanel(disks) {
       d.partitionStyle === 'mbr' && !isMac ? act('star', p.flags?.active ? 'Desmarcar como activa' : 'Marcar como activa', () => queue({ kind: 'active', diskId: d.id, partition: realPart, value: !p.flags?.active }), { disabled: pend }) : null,
       d.partitionStyle === 'mbr' && !isMac ? act('eyeoff', p.flags?.hidden ? 'Mostrar partición' : 'Ocultar partición', () => queue({ kind: 'hide', diskId: d.id, partition: realPart, value: !p.flags?.hidden }), { disabled: pend || sys }) : null,
       act('trash', 'Eliminar partición', () => opDelete(d, realPart), { danger: true, disabled: sys || pend }),
+      ...advancedPartActions(act, d, realDisk, realPart || p, { sys, pend }),
       h('div', { class: 'section-label' }, 'Mantenimiento'),
+      act('zap', 'Optimizar / desfragmentar', () => { state.optSel = { diskId: d.id, partStart: p.start }; go('optimize'); }, { disabled: pend || !p.fs }),
       act('shield', 'Comprobar sistema de archivos', () => fsCheck(d, p, false), { disabled: pend || !p.fs }),
       act('copy', 'Copiar partición…', () => { state.clonePreset = { source: { kind: 'partition', diskId: d.id, partStart: p.start } }; go('clone'); }, { disabled: pend }),
       act('eraser', 'Borrar de forma segura…', () => { state.wipePreset = { mode: 'region', target: { kind: 'partition', diskId: d.id, partStart: p.start } }; go('wipe'); }, { danger: true, disabled: sys || pend }),
@@ -1372,7 +1421,10 @@ async function viewTools(actions) {
       h('div', { class: 'row', style: { marginTop: '12px' } },
         h('button', { class: 'btn', onClick: () => runCheck(t.check, false) }, 'Comprobar'),
         h('button', { class: 'btn primary', onClick: () => runCheck(t.check, true) }, 'Comprobar y reparar'))),
+    recoverCard(t),
     unlockCard(t),
+    win11Card(),
+    bootRepairCard(t),
     h('div', { class: 'card', id: 'tool-boot' }, h('h2', {}, icon('usb'), ' Crear medio de arranque / grabar imagen'),
       h('p', { class: 'muted' }, 'Graba un archivo .iso o .img en una memoria USB (por ejemplo SystemRescue o un instalador). Útil para respaldar o restaurar el disco del sistema arrancando desde USB.'),
       h('div', { class: 'row', style: { marginBottom: '10px' } }, h('button', { class: 'btn small', onClick: async () => { const f = await md.dialog.openFile('Imagen a grabar', [{ name: 'Imágenes', extensions: ['iso', 'img', 'raw', 'bin'] }]); if (f) { t.iso = f; refreshView(); } } }, icon('file'), 'Elegir imagen…'), h('span', { class: 'muted' }, t.iso || 'Ninguna')),

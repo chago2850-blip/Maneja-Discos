@@ -495,4 +495,186 @@ function logicalToPrimary(path, startBytes, opts = {}) {
   });
 }
 
-module.exports = { inspect, gptToMbr, mbrToGpt, logicalToPrimary, crc32, guidToBytes, bytesToGuid, GUID, EXTENDED };
+
+// ------------------------------------------------------------------ Edición de entradas
+// Tipos de partición para un sistema de archivos dado (MBR, GPT)
+const FS_TYPE = {
+  ntfs: [0x07, GUID.msdata], exfat: [0x07, GUID.msdata], fat32: [0x0c, GUID.msdata], fat16: [0x0e, GUID.msdata],
+  ext: [0x83, GUID.linux], ext4: [0x83, GUID.linux], ext3: [0x83, GUID.linux], ext2: [0x83, GUID.linux], xfs: [0x83, GUID.linux], btrfs: [0x83, GUID.linux],
+  'hfs+': [0xaf, GUID.hfs], apfs: [0xaf, GUID.apfs], swap: [0x82, GUID.swap],
+};
+
+/** Reescribe las dos copias de la tabla GPT tras modificar sus entradas con `mutate(entries, hdr)`. */
+function updateGpt(dev, mutate) {
+  const p = readGptHeader(dev, 1);
+  const b = p ? readGptHeader(dev, p.altLba) : null;
+  const hdr = p || readGptHeader(dev, dev.sectors - 1);
+  if (!hdr) throw new Error('El disco no tiene una tabla GPT válida.');
+  const bytes = hdr.count * hdr.entrySize;
+  const nSec = Math.ceil(bytes / dev.ss);
+  const entries = dev.read(hdr.entriesLba, nSec);
+  const result = mutate(entries, hdr);
+  const ecrc = crc32(entries.subarray(0, bytes));
+  const make = (myLba, altLba, entriesLba) => {
+    const h = Buffer.alloc(dev.ss);
+    h.write('EFI PART', 0, 'latin1');
+    h.writeUInt32LE(0x00010000, 8);
+    h.writeUInt32LE(92, 12);
+    h.writeBigUInt64LE(BigInt(myLba), 24);
+    h.writeBigUInt64LE(BigInt(altLba), 32);
+    h.writeBigUInt64LE(BigInt(hdr.firstUsable), 40);
+    h.writeBigUInt64LE(BigInt(hdr.lastUsable), 48);
+    hdr.diskGuid.copy(h, 56);
+    h.writeBigUInt64LE(BigInt(entriesLba), 72);
+    h.writeUInt32LE(hdr.count, 80);
+    h.writeUInt32LE(hdr.entrySize, 84);
+    h.writeUInt32LE(ecrc, 88);
+    h.writeUInt32LE(crc32(h.subarray(0, 92)), 16);
+    return h;
+  };
+  const altLba = p ? p.altLba : hdr.myLba;
+  const backupEntriesLba = b ? b.entriesLba : altLba - nSec;
+  const primaryEntriesLba = p ? p.entriesLba : 2;
+  dev.write(backupEntriesLba, entries);
+  dev.write(altLba, make(altLba, 1, backupEntriesLba));
+  dev.write(primaryEntriesLba, entries);
+  dev.write(1, make(1, altLba, primaryEntriesLba));
+  return result;
+}
+
+function overlaps(a0, a1, b0, b1) { return a0 <= b1 && b0 <= a1; }
+
+/**
+ * Añade una entrada a la tabla sin tocar los datos (para recuperar una partición perdida).
+ * startBytes/sizeBytes en bytes; fs indica el tipo de partición.
+ */
+function addPartition(path, { startBytes, sizeBytes, fs, name }, opts = {}) {
+  return withDev(path, opts, true, (dev) => {
+    const start = Math.round(startBytes / dev.ss);
+    const count = Math.floor(sizeBytes / dev.ss);
+    const last = start + count - 1;
+    const [mbrType, guid] = FS_TYPE[fs] || [0x07, GUID.msdata];
+    const s0 = dev.read(0);
+    const protective = hasSig(s0) && [0, 1, 2, 3].some((i) => s0[446 + i * 16 + 4] === 0xee);
+    if (protective || readGptHeader(dev, 1)) {
+      return updateGpt(dev, (entries, hdr) => {
+        if (start < hdr.firstUsable || last > hdr.lastUsable) throw new Error('La partición queda fuera del área utilizable del disco GPT.');
+        let slot = -1;
+        for (let i = 0; i < hdr.count; i++) {
+          const e = entries.subarray(i * hdr.entrySize, (i + 1) * hdr.entrySize);
+          if (bytesToGuid(e.subarray(0, 16)) === GUID.empty) { if (slot < 0) slot = i; continue; }
+          const es = Number(e.readBigUInt64LE(32)); const el = Number(e.readBigUInt64LE(40));
+          if (overlaps(start, last, es, el)) throw new Error('La partición se superpone con otra existente.');
+        }
+        if (slot < 0) throw new Error('La tabla GPT no tiene entradas libres.');
+        const off = slot * hdr.entrySize;
+        entries.fill(0, off, off + hdr.entrySize);
+        guidToBytes(guid).copy(entries, off);
+        randomGuid().copy(entries, off + 16);
+        entries.writeBigUInt64LE(BigInt(start), off + 32);
+        entries.writeBigUInt64LE(BigInt(last), off + 40);
+        entries.write(String(name || GPT_NAME[guid] || 'Recuperada').slice(0, 36), off + 56, 'utf16le');
+        return { style: 'gpt', index: slot + 1 };
+      });
+    }
+    const t = readMbr(dev);
+    if (last >= MAX32) throw new Error('MBR no puede direccionar más allá de 2 TiB.');
+    for (const q of mbrPartitions(t)) if (overlaps(start, last, q.start, q.start + q.count - 1)) throw new Error('La partición se superpone con otra existente.');
+    if (t.ext && overlaps(start, last, t.ext.start, t.ext.start + t.ext.count - 1)) throw new Error('La partición está dentro de la partición extendida; no se puede añadir como primaria.');
+    const free = t.slots.findIndex((x) => !x.type);
+    if (free < 0) throw new Error('El MBR ya tiene sus 4 entradas ocupadas.');
+    const slots = t.slots.map((x) => ({ ...x }));
+    slots[free] = { status: 0, type: mbrType, start, count };
+    const ordered = slots.filter((x) => x.type).sort((a, b) => a.start - b.start);
+    while (ordered.length < 4) ordered.push(null);
+    const mbr = Buffer.from(t.mbr);
+    ordered.forEach((e, i) => writeEntry(mbr, 446 + i * 16, e));
+    dev.write(0, mbr);
+    return { style: 'mbr', slot: free };
+  });
+}
+
+/** Cambia el inicio (y opcionalmente el tamaño) de la entrada que empieza en oldStartBytes. */
+function setPartitionExtent(path, oldStartBytes, newStartBytes, newSizeBytes, opts = {}) {
+  return withDev(path, opts, true, (dev) => {
+    const old = Math.round(oldStartBytes / dev.ss);
+    const start = Math.round(newStartBytes / dev.ss);
+    const s0 = dev.read(0);
+    const protective = hasSig(s0) && [0, 1, 2, 3].some((i) => s0[446 + i * 16 + 4] === 0xee);
+    if (protective || readGptHeader(dev, 1)) {
+      return updateGpt(dev, (entries, hdr) => {
+        for (let i = 0; i < hdr.count; i++) {
+          const off = i * hdr.entrySize;
+          if (bytesToGuid(entries.subarray(off, off + 16)) === GUID.empty) continue;
+          const es = Number(entries.readBigUInt64LE(off + 32));
+          if (es !== old) continue;
+          const el = Number(entries.readBigUInt64LE(off + 40));
+          const count = newSizeBytes ? Math.floor(newSizeBytes / dev.ss) : el - es + 1;
+          const last = start + count - 1;
+          if (start < hdr.firstUsable || last > hdr.lastUsable) throw new Error('La nueva posición queda fuera del área utilizable del disco.');
+          for (let j = 0; j < hdr.count; j++) {
+            if (j === i) continue;
+            const o = j * hdr.entrySize;
+            if (bytesToGuid(entries.subarray(o, o + 16)) === GUID.empty) continue;
+            if (overlaps(start, last, Number(entries.readBigUInt64LE(o + 32)), Number(entries.readBigUInt64LE(o + 40)))) throw new Error('La nueva posición se superpone con otra partición.');
+          }
+          entries.writeBigUInt64LE(BigInt(start), off + 32);
+          entries.writeBigUInt64LE(BigInt(last), off + 40);
+          return { style: 'gpt', index: i + 1 };
+        }
+        throw new Error('No se encontró la partición en la tabla GPT.');
+      });
+    }
+    const t = readMbr(dev);
+    const i = t.slots.findIndex((x) => x.type && !EXTENDED.has(x.type) && x.start === old);
+    if (i < 0) throw new Error('Solo se pueden mover particiones primarias en discos MBR.');
+    const count = newSizeBytes ? Math.floor(newSizeBytes / dev.ss) : t.slots[i].count;
+    const last = start + count - 1;
+    if (last >= MAX32) throw new Error('MBR no puede direccionar más allá de 2 TiB.');
+    t.slots.forEach((x, j) => { if (j !== i && x.type && overlaps(start, last, x.start, x.start + x.count - 1)) throw new Error('La nueva posición se superpone con otra partición.'); });
+    const mbr = Buffer.from(t.mbr);
+    writeEntry(mbr, 446 + i * 16, { ...t.slots[i], start, count });
+    dev.write(0, mbr);
+    return { style: 'mbr', slot: i };
+  });
+}
+
+/**
+ * Mueve los datos de una partición dentro del mismo disco (copia por bloques en el sentido
+ * correcto para que el solapamiento no destruya datos) y después actualiza la tabla.
+ */
+function movePartition(path, { startBytes, sizeBytes, newStartBytes }, opts = {}, onProgress = () => {}) {
+  // Comprobar ANTES de copiar que el destino no pisa otra partición
+  const info = inspect(path, opts);
+  const ss = info.sectorSize;
+  const ns = Math.round(newStartBytes / ss); const nl = ns + Math.floor(sizeBytes / ss) - 1;
+  const me = info.partitions.find((q) => q.start === Math.round(startBytes / ss));
+  if (!me) throw new Error('No se encontró la partición en la tabla.');
+  if (info.style === 'mbr' && !me.primary) throw new Error('Solo se pueden mover particiones primarias en discos MBR.');
+  for (const q of info.partitions) if (q !== me && overlaps(ns, nl, q.start, q.start + q.count - 1)) throw new Error('La nueva posición se superpone con otra partición.');
+  if (info.extended && overlaps(ns, nl, info.extended.start, info.extended.start + info.extended.count - 1)) throw new Error('La nueva posición cae dentro de la partición extendida.');
+  const CH = 8 * 1024 * 1024;
+  const fd = rawio.open(path, true);
+  try {
+    const buf = Buffer.alloc(CH);
+    const total = sizeBytes;
+    const forward = newStartBytes < startBytes; // hacia la izquierda: copiar de inicio a fin
+    let done = 0;
+    let last = 0;
+    while (done < total) {
+      const n = Math.min(CH, total - done);
+      const rel = forward ? done : total - done - n;
+      const r = rawio.readAt(fd, buf, n, startBytes + rel);
+      if (r !== n) throw new Error(`Lectura incompleta en el byte ${startBytes + rel}.`);
+      rawio.writeAt(fd, buf, n, newStartBytes + rel);
+      done += n;
+      const now = Date.now();
+      if (now - last > 400) { last = now; onProgress(done, total); }
+    }
+    rawio.fsync(fd);
+  } finally { rawio.close(fd); }
+  onProgress(sizeBytes, sizeBytes);
+  return setPartitionExtent(path, startBytes, newStartBytes, null, opts);
+}
+
+module.exports = { inspect, gptToMbr, mbrToGpt, logicalToPrimary, addPartition, setPartitionExtent, movePartition, FS_TYPE, crc32, guidToBytes, bytesToGuid, GUID, EXTENDED };

@@ -490,3 +490,48 @@ pre.script { background: #1d1814; color: #f3e6d8; padding: 14px; border-radius: 
 ::-webkit-scrollbar-track { background: transparent; }
 @media (max-width: 1180px) { .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .disks-layout { grid-template-columns: 1fr; } .props { position: static; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; } }
+
+/* ---------------------------------------------------------------- 1.3: optimizar, salud y espacio */
+.fragmap-wrap { width: 100%; overflow: hidden; border-radius: 12px; background: rgba(255,255,255,.35); padding: 6px; }
+.fragmap { display: block; max-width: 100%; image-rendering: pixelated; }
+.stat .value .pill { font-size: 11px; vertical-align: middle; }
+.health .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 18px; margin: 12px 0 0; }
+.health .kv dt { color: var(--muted); font-size: 12px; }
+.health .kv dd { margin: 0 0 6px; font-weight: 600; }
+.health .kv { grid-auto-flow: row; }
+.health-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 84px; height: 84px; border-radius: 22px; flex: none; color: #fff; margin-right: 6px;
+  background: linear-gradient(180deg, #9aa3ad, #6b7480); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 8px 18px rgba(60,40,25,.18); }
+.health-badge svg { width: 28px; height: 28px; }
+.health-badge b { font-size: 12.5px; }
+.health-badge.ok { background: linear-gradient(180deg, #6ee37a, #1fa548); }
+.health-badge.warn { background: linear-gradient(180deg, #ffc35a, #ef8f00); }
+.health-badge.danger { background: linear-gradient(180deg, #ff7f8e, #e2344e); animation: pulse 1.6s infinite; }
+.temp { text-align: right; color: var(--primary); }
+.temp .t { font-size: 22px; font-weight: 800; color: var(--text); }
+.temp .t.hot { color: var(--danger); }
+.spark { display: block; margin-top: 2px; }
+.reasons { margin: 10px 0 0; padding-left: 18px; }
+.reasons li { margin: 3px 0; }
+tr.fail td { color: var(--danger); font-weight: 600; }
+.progress.static > div::before, .progress.static > div::after { display: none; }
+.progress.static > div { background: linear-gradient(90deg, #4ade80, var(--ok)); }
+.progress.static.mid > div { background: linear-gradient(90deg, #ffc35a, #ef8f00); }
+.progress.static.bad > div { background: linear-gradient(90deg, #ff7f8e, var(--danger)); }
+.check.junk { padding: 10px 4px; border-bottom: 1px solid var(--line); align-items: center; }
+.check.junk .size { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.bars { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.barrow { display: grid; grid-template-columns: minmax(160px, 1.2fr) 2fr 90px 56px; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; font-size: 13px; }
+.barrow.dir { cursor: pointer; }
+.barrow.dir:hover { background: rgba(255,255,255,.6); }
+.barrow .n { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.barrow .n svg { width: 15px; height: 15px; flex: none; color: var(--primary); }
+.barrow .b { height: 10px; background: rgba(120,100,85,.12); border-radius: 6px; overflow: hidden; }
+.barrow .b i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #7fd0ff, #2a8ef0); }
+.barrow .s { text-align: right; font-weight: 600; }
+.dupes { display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow: auto; }
+.dupgroup { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.4); border: 1px solid var(--line); }
+:root[data-theme="dark"] .dupgroup, :root[data-theme="dark"] .fragmap-wrap { background: rgba(255,255,255,.05); }
+.small { font-size: 12.5px; }
+.grow { flex: 1; min-width: 0; }
+.card label.row > svg, .card label > svg { width: 18px; height: 18px; flex: none; color: var(--primary); }
+.empty > svg { width: 40px; height: 40px; color: var(--faint); margin-bottom: 8px; }
