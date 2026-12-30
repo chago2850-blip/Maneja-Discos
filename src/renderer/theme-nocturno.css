@@ -1,0 +1,315 @@
+/*
+ * Maneja Discos — gestor de discos libre y de código abierto
+ * Copyright (C) 2026 Santiago Miguel <chago2850@gmail.com>
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/* ==========================================================================
+   Tema «Nocturno»: grafito oscuro en relieve suave (neumorfismo), luz
+   violeta en lo activo, iconos en pozos redondos con el color como brillo,
+   barras con perilla luminosa y anillo de avance tipo termostato.
+   Se carga después de styles.css y solo redefine. Tiene variante clara.
+   ========================================================================== */
+:root {
+  /* Variante clara: gris perla en relieve con los mismos acentos violeta */
+  --bg: #e4e5ec;
+  --face-1: #eceef4; --face-2: #dfe1e9;
+  --well: #d9dbe4;
+  --hi: rgba(255, 255, 255, .95);
+  --lo: rgba(150, 154, 178, .55);
+  --rim: rgba(255, 255, 255, .7);
+  --panel: #e8e9f0; --panel-solid: #eceef4; --panel-2: rgba(120, 110, 170, .07);
+  --line: rgba(80, 76, 120, .10); --line-strong: rgba(80, 76, 120, .18); --glass-edge: rgba(255, 255, 255, .6);
+  --text: #23222e; --muted: #6c6a80; --faint: #9a98ac;
+  --primary: #7c4dff; --primary-2: #a78bfa; --primary-deep: #5b2fe0; --primary-soft: rgba(124, 77, 255, .12);
+  --glow: rgba(124, 77, 255, .45);
+  --accent: #38bdf8; --violet: #8b5cf6; --badge: #ff4d6d;
+  --ok: #10b981; --ok-soft: rgba(16, 185, 129, .14);
+  --warn: #f59e0b; --warn-soft: rgba(245, 158, 11, .16);
+  --danger: #f43f5e; --danger-soft: rgba(244, 63, 94, .13);
+  --sidebar-text: #2a2936;
+  --shadow: -6px -6px 14px var(--hi), 7px 8px 18px var(--lo);
+  --shadow-lift: -8px -8px 18px var(--hi), 10px 12px 26px var(--lo);
+  --shadow-sm: -3px -3px 7px var(--hi), 4px 4px 9px var(--lo);
+  --inset: inset 3px 3px 7px var(--lo), inset -3px -3px 7px var(--hi);
+  --radius: 22px;
+  --blur: none;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #1d1e25;
+  --face-1: #2a2b34; --face-2: #22232a;
+  --well: #1a1b21;
+  --hi: rgba(255, 255, 255, .045);
+  --lo: rgba(0, 0, 0, .55);
+  --rim: rgba(255, 255, 255, .06);
+  --panel: #25262e; --panel-solid: #272830; --panel-2: rgba(255, 255, 255, .04);
+  --line: rgba(255, 255, 255, .07); --line-strong: rgba(255, 255, 255, .12); --glass-edge: rgba(255, 255, 255, .06);
+  --text: #ecebf3; --muted: #9a98ad; --faint: #6b6a7c;
+  --primary: #9d7bff; --primary-2: #c4b0ff; --primary-deep: #6d42f0; --primary-soft: rgba(157, 123, 255, .14);
+  --glow: rgba(157, 123, 255, .55);
+  --ok-soft: rgba(16, 185, 129, .16); --warn-soft: rgba(245, 158, 11, .16); --danger-soft: rgba(244, 63, 94, .16);
+  --sidebar-text: #e6e4ef;
+  --shadow: -5px -5px 12px var(--hi), 8px 10px 22px var(--lo);
+  --shadow-lift: -6px -6px 14px rgba(255, 255, 255, .06), 12px 16px 30px rgba(0, 0, 0, .65);
+  --shadow-sm: -2px -2px 6px var(--hi), 4px 5px 10px var(--lo);
+  --inset: inset 3px 3px 7px rgba(0, 0, 0, .55), inset -2px -2px 6px rgba(255, 255, 255, .04);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1d1e25;
+    --face-1: #2a2b34; --face-2: #22232a;
+    --well: #1a1b21;
+    --hi: rgba(255, 255, 255, .045);
+    --lo: rgba(0, 0, 0, .55);
+    --rim: rgba(255, 255, 255, .06);
+    --panel: #25262e; --panel-solid: #272830; --panel-2: rgba(255, 255, 255, .04);
+    --line: rgba(255, 255, 255, .07); --line-strong: rgba(255, 255, 255, .12); --glass-edge: rgba(255, 255, 255, .06);
+    --text: #ecebf3; --muted: #9a98ad; --faint: #6b6a7c;
+    --primary: #9d7bff; --primary-2: #c4b0ff; --primary-deep: #6d42f0; --primary-soft: rgba(157, 123, 255, .14);
+    --glow: rgba(157, 123, 255, .55);
+    --ok-soft: rgba(16, 185, 129, .16); --warn-soft: rgba(245, 158, 11, .16); --danger-soft: rgba(244, 63, 94, .16);
+    --sidebar-text: #e6e4ef;
+    --shadow: -5px -5px 12px var(--hi), 8px 10px 22px var(--lo);
+    --shadow-lift: -6px -6px 14px rgba(255, 255, 255, .06), 12px 16px 30px rgba(0, 0, 0, .65);
+    --shadow-sm: -2px -2px 6px var(--hi), 4px 5px 10px var(--lo);
+    --inset: inset 3px 3px 7px rgba(0, 0, 0, .55), inset -2px -2px 6px rgba(255, 255, 255, .04);
+    color-scheme: dark;
+  }
+}
+
+/* Superficie en relieve: cara con degradado suave, canto de luz arriba y sombra abajo */
+.card, .sidebar, .main .topbar-actions .btn, .pending, .job, .modal, .tip, .flyout button, .action, .choice, .oss-badge {
+  --face: linear-gradient(145deg, var(--face-1), var(--face-2));
+}
+
+/* ---------------------------------------------------------------- Escena: fondo liso con un halo violeta */
+.scene {
+  background:
+    radial-gradient(55% 60% at 85% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%),
+    radial-gradient(45% 55% at 0% 100%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%),
+    var(--bg);
+}
+.scene::before, .scene::after, .scene i { display: none; }
+
+/* ---------------------------------------------------------------- Barra lateral: dock flotante en relieve */
+.sidebar {
+  background: var(--face); -webkit-backdrop-filter: none; backdrop-filter: none;
+  border: 1px solid var(--rim); border-radius: 28px; box-shadow: var(--shadow); color: var(--sidebar-text);
+}
+.sidebar .brand-name { color: var(--text); }
+.sidebar .brand-sub, .sidebar .nav-section, .sidebar .sidebar-foot, .sidebar .nav-item .meta { color: var(--muted); }
+.sidebar .brand img { box-shadow: var(--shadow-sm); }
+.sidebar .dock-toggle { color: var(--muted); }
+.sidebar .dock-toggle:hover { background: var(--panel-2); color: var(--text); }
+.sidebar:not(.expanded) .nav-section::after { background: var(--line-strong); }
+.nav-item { color: var(--sidebar-text); }
+.sidebar.expanded .nav-item:hover,
+:root[data-theme="dark"] .sidebar.expanded .nav-item:hover { background: var(--panel-2); border-color: transparent; box-shadow: none; }
+.sidebar.expanded .nav-item.active,
+:root[data-theme="dark"] .sidebar.expanded .nav-item.active {
+  background: var(--well); border-color: transparent; color: var(--text); box-shadow: var(--inset);
+}
+.sidebar:not(.expanded) .nav-item.active::before { background: var(--primary); opacity: 1; box-shadow: 0 0 10px 2px var(--glow); }
+.sidebar .meta .count { background: var(--well); border-color: transparent; color: var(--text); box-shadow: var(--inset); }
+.sidebar .meta .time { background: var(--primary-soft); color: var(--primary); }
+.sub-item { color: var(--muted); }
+.sub-item:hover { background: var(--panel-2); color: var(--text); }
+.sidebar .oss-badge { background: var(--well); border-color: transparent; color: var(--text); box-shadow: var(--inset); }
+.sidebar .oss-badge:hover { color: var(--primary); }
+
+/* ---------------------------------------------------------------- Iconos: pozos redondos con el color como luz */
+.tile, .quick .ico, .disk-head .ico {
+  background: linear-gradient(145deg, var(--face-1), var(--face-2)) !important;
+  color: var(--t1, var(--primary)); border-radius: 50%;
+  box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--rim);
+}
+.sidebar.expanded .tile, .sidebar:not(.expanded) .tile { border-radius: 50%; }
+.tile::after, .quick .ico::after, .disk-head .ico::after { background: none; }
+.tile svg, .quick .ico svg, .disk-head .ico svg {
+  color: color-mix(in srgb, var(--t1, var(--primary)) 82%, var(--text));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--t1, var(--primary)) 55%, transparent));
+}
+.nav-item.active .tile {
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--primary) 30%, var(--face-1)), var(--face-2) 75%) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 70%, transparent), 0 0 18px 2px var(--glow), var(--shadow-sm);
+}
+.nav-item.active .tile svg { color: #fff; filter: drop-shadow(0 0 6px var(--primary)); }
+:root:not([data-theme="dark"]) .nav-item.active .tile svg { color: var(--primary-deep); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .nav-item.active .tile svg { color: #fff; } }
+.tile.cal { background: linear-gradient(145deg, var(--face-1), var(--face-2)) !important; color: var(--text); border-radius: 16px !important; }
+.tile.cal b { color: var(--primary); }
+.tile .badge { background: var(--badge); box-shadow: 0 0 10px rgba(255, 77, 109, .6); border: 2px solid var(--face-2); }
+.sub-item .mini, .flyout .mini { background: var(--well) !important; color: var(--t1, var(--primary)); box-shadow: var(--inset); }
+.disk-head .ico { --t1: var(--primary); }
+.health-badge { border-radius: 24px; box-shadow: var(--shadow-sm); }
+
+/* ---------------------------------------------------------------- Área principal y tarjetas */
+.main, :root[data-theme="dark"] .main {
+  background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; box-shadow: none;
+}
+.topbar h1 { font-weight: 750; letter-spacing: -.02em; color: var(--text); background: none; -webkit-background-clip: initial; background-clip: initial; }
+.topbar h1::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 8px; vertical-align: middle; border-radius: 50%;
+  background: var(--primary); box-shadow: 0 0 10px 2px var(--glow); }
+.view-sub { color: var(--muted); }
+.card, :root[data-theme="dark"] .card {
+  background: var(--face); -webkit-backdrop-filter: none; backdrop-filter: none;
+  border: 1px solid var(--rim); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.card h2 { font-weight: 650; }
+.card h2 svg { color: var(--primary); filter: drop-shadow(0 0 6px var(--glow)); }
+.stat .label { text-transform: none; }
+.stat .value { font-weight: 300; font-size: 30px; letter-spacing: -.03em; color: var(--text); }
+.quick { transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s; }
+.quick:hover, :root[data-theme="dark"] .quick:hover { transform: translateY(-3px); box-shadow: var(--shadow-lift); background: var(--face); }
+.quick:hover .ico { box-shadow: 0 0 0 2px color-mix(in srgb, var(--t1, var(--primary)) 55%, transparent), 0 0 16px color-mix(in srgb, var(--t1, var(--primary)) 45%, transparent), var(--shadow-sm); }
+.quick:active { transform: translateY(0); box-shadow: var(--inset); }
+
+/* ---------------------------------------------------------------- Botones: relieve que se hunde al pulsar */
+.btn, :root[data-theme="dark"] .btn {
+  background: linear-gradient(145deg, var(--face-1), var(--face-2)); border: 1px solid var(--rim); color: var(--text);
+  box-shadow: var(--shadow-sm); border-radius: 14px; transition: box-shadow .15s, color .15s, transform .12s;
+}
+.btn:hover, :root[data-theme="dark"] .btn:hover { background: linear-gradient(145deg, var(--face-1), var(--face-2)); color: var(--primary); box-shadow: var(--shadow-sm), 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent); transform: none; }
+.btn:active, :root[data-theme="dark"] .btn:active { transform: none; box-shadow: var(--inset); }
+.btn svg { color: inherit; }
+.btn.primary, :root[data-theme="dark"] .btn.primary {
+  background: linear-gradient(145deg, #a98bff, #7c4dff 55%, #6233ea); border-color: rgba(255, 255, 255, .18); color: #fff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .25);
+  box-shadow: 0 0 0 1px rgba(124, 77, 255, .3), 0 8px 22px -6px var(--glow), var(--shadow-sm);
+}
+.btn.primary:hover { color: #fff; filter: brightness(1.08); box-shadow: 0 0 0 1px rgba(124, 77, 255, .4), 0 10px 28px -6px var(--glow), var(--shadow-sm); }
+.btn.primary:active { box-shadow: inset 0 3px 8px rgba(0, 0, 0, .35); }
+.btn.danger, :root[data-theme="dark"] .btn.danger {
+  background: linear-gradient(145deg, #ff7a93, #f43f5e 60%, #d92a4a); border-color: rgba(255, 255, 255, .16); color: #fff;
+  box-shadow: 0 8px 22px -8px rgba(244, 63, 94, .6), var(--shadow-sm);
+}
+.btn.danger:hover { color: #fff; filter: brightness(1.06); }
+.btn.ghost, :root[data-theme="dark"] .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); }
+.btn.ghost:hover { background: var(--panel-2); color: var(--primary); box-shadow: none; }
+.btn:disabled, .btn[disabled] { opacity: .45; box-shadow: none; }
+
+/* ---------------------------------------------------------------- Discos: pozo hundido con segmentos en relieve */
+.bar, :root[data-theme="dark"] .bar { height: 70px; gap: 6px; padding: 6px; border-radius: 20px; background: var(--well); box-shadow: var(--inset); }
+.seg { border-radius: 14px; border: 1px solid rgba(255, 255, 255, .12);
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, .16), rgba(0, 0, 0, .30));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -2px 6px rgba(0, 0, 0, .25), var(--shadow-sm); }
+.seg::after { background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 45%); }
+.seg .used { background: rgba(0, 0, 0, .2); box-shadow: inset -2px 0 0 rgba(255, 255, 255, .25); }
+.seg:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.seg.selected { border-color: rgba(255, 255, 255, .7); box-shadow: 0 0 0 2px var(--primary), 0 0 22px 2px var(--glow), var(--shadow-sm); }
+.seg.free, :root[data-theme="dark"] .seg.free { box-shadow: none; color: var(--muted); text-shadow: none; border: 1.5px dashed var(--line-strong);
+  background: repeating-linear-gradient(135deg, transparent 0 8px, var(--line) 8px 10px); }
+.legend i { box-shadow: 0 0 8px currentColor; }
+.disk.selected-disk { outline: 2px solid color-mix(in srgb, var(--primary) 60%, transparent); outline-offset: 3px; box-shadow: var(--shadow), 0 0 24px -4px var(--glow); }
+
+/* ---------------------------------------------------------------- Acciones, opciones, pestañas e interruptores */
+.action, :root[data-theme="dark"] .action { background: var(--face); border: 1px solid var(--rim); box-shadow: var(--shadow-sm); transition: box-shadow .15s, transform .15s, color .15s; }
+.action:hover, :root[data-theme="dark"] .action:hover { background: var(--face); transform: translateX(2px); color: var(--primary); }
+.action:active { box-shadow: var(--inset); }
+.action svg { color: var(--primary); }
+.choice, :root[data-theme="dark"] .choice { background: var(--face); border: 1.5px solid var(--rim); box-shadow: var(--shadow-sm); }
+.choice:hover, :root[data-theme="dark"] .choice:hover { background: var(--face); border-color: color-mix(in srgb, var(--primary) 30%, transparent); }
+.choice.on, :root[data-theme="dark"] .choice.on { background: var(--well); border-color: color-mix(in srgb, var(--primary) 70%, transparent);
+  box-shadow: var(--inset), 0 0 18px -4px var(--glow); }
+.choice.on .t { color: var(--primary); }
+.tabs, .toggle-layout, :root[data-theme="dark"] .tabs, :root[data-theme="dark"] .toggle-layout { background: var(--well); border-color: transparent; box-shadow: var(--inset); border-radius: 16px; }
+.tabs button.on, .toggle-layout button.on {
+  background: linear-gradient(145deg, #a98bff, #7c4dff); color: #fff; border-radius: 12px;
+  box-shadow: 0 0 14px -2px var(--glow), 0 2px 6px rgba(0, 0, 0, .3);
+}
+input[type=text], input[type=password], input[type=number], input[type=time], input[type=search], select, textarea,
+:root[data-theme="dark"] input[type=text], :root[data-theme="dark"] input[type=password], :root[data-theme="dark"] input[type=number],
+:root[data-theme="dark"] input[type=time], :root[data-theme="dark"] select, :root[data-theme="dark"] textarea {
+  background: var(--well); border: 1px solid transparent; box-shadow: var(--inset); color: var(--text); border-radius: 12px;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: color-mix(in srgb, var(--primary) 60%, transparent) !important; box-shadow: var(--inset), 0 0 0 3px var(--primary-soft) !important; }
+
+/* Casillas como interruptores con perilla luminosa (como en el video) */
+.check input[type=checkbox] {
+  -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 38px; height: 22px; margin: 0;
+  border-radius: 99px; background: var(--well); box-shadow: var(--inset); cursor: pointer; transition: background .2s;
+}
+.check input[type=checkbox]::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+  background: linear-gradient(145deg, #8d8ba0, #5d5b6e); box-shadow: 0 2px 4px rgba(0, 0, 0, .4);
+  transition: transform .22s cubic-bezier(.2, .8, .2, 1), background .2s, box-shadow .2s;
+}
+:root:not([data-theme="dark"]) .check input[type=checkbox]::after { background: linear-gradient(145deg, #ffffff, #c9cbd8); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .check input[type=checkbox]::after { background: linear-gradient(145deg, #8d8ba0, #5d5b6e); } }
+.check input[type=checkbox]:checked { background: linear-gradient(90deg, #5b2fe0, #8b5cf6); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .35), 0 0 12px -2px var(--glow); }
+.check input[type=checkbox]:checked::after { transform: translateX(16px); background: radial-gradient(circle at 40% 35%, #fff, #e4d9ff 60%, #c4b0ff);
+  box-shadow: 0 0 10px 2px rgba(196, 176, 255, .8); }
+.check input[type=checkbox]:disabled { opacity: .45; cursor: default; }
+input[type=radio] { accent-color: var(--primary); }
+input[type=range] { accent-color: var(--primary); }
+
+.pill { background: var(--well); border-color: transparent; box-shadow: var(--inset); }
+.pill.primary { background: var(--primary-soft); color: var(--primary); box-shadow: none; }
+.pill.ok, .pill.warn, .pill.danger { box-shadow: none; }
+.pill.ok::before, .pill.warn::before, .pill.danger::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
+.notice { border-radius: 16px; }
+.notice.info, :root[data-theme="dark"] .notice.info { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 25%, transparent); }
+.points, .paths, .filelist, .log, .fragmap-wrap, .dupgroup,
+:root[data-theme="dark"] .points, :root[data-theme="dark"] .paths, :root[data-theme="dark"] .filelist,
+:root[data-theme="dark"] .log, :root[data-theme="dark"] .fragmap-wrap, :root[data-theme="dark"] .dupgroup { background: var(--well); box-shadow: var(--inset); border-color: transparent; }
+.barrow .b { background: var(--well); box-shadow: var(--inset); }
+.barrow .b i { background: linear-gradient(90deg, #6d42f0, #9d7bff); box-shadow: 0 0 8px -1px var(--glow); }
+.barrow.dir:hover { background: var(--primary-soft); }
+
+/* ---------------------------------------------------------------- Avance: barra violeta con perilla y anillo de termostato */
+.progress, :root[data-theme="dark"] .progress { height: 10px; background: var(--well); box-shadow: var(--inset); border-radius: 99px; }
+.progress > div { background: linear-gradient(90deg, #5b2fe0, #8b5cf6 60%, #b79cff);
+  box-shadow: 0 0 12px -1px var(--glow); transition: width .45s linear; }
+.progress > div::before { opacity: .35; }
+.progress .tip-dot { width: 16px; height: 16px; margin: -8px 0 0 -9px; background: radial-gradient(circle at 40% 35%, #fff, #e4d9ff 55%, #b79cff);
+  box-shadow: 0 0 0 3px rgba(157, 123, 255, .35), 0 0 16px 4px var(--glow); animation-name: beatViolet; transition: left .45s linear; }
+@keyframes beatViolet { 50% { box-shadow: 0 0 0 6px rgba(157, 123, 255, .14), 0 0 22px 7px rgba(157, 123, 255, .45); } }
+.progress.done > div { background: linear-gradient(90deg, #059669, #34d399); box-shadow: 0 0 12px -1px rgba(52, 211, 153, .6); }
+.job .ring { background: conic-gradient(from -90deg, #6d42f0, #b79cff calc(var(--p) * 1%), var(--well) 0); box-shadow: var(--shadow-sm), 0 0 14px -2px var(--glow); }
+.job .ring::before { background: linear-gradient(145deg, var(--face-1), var(--face-2)); box-shadow: inset 0 0 0 1px var(--rim); }
+.job .ring::after { border-color: color-mix(in srgb, var(--primary) 30%, transparent); }
+.job .ring.indet { background: conic-gradient(from 0deg, transparent 0 60%, #9d7bff 85%, #6d42f0); }
+.job .ring.done { background: conic-gradient(#34d399, #059669); }
+.nav-item[data-nav="activity"].busy .tile::before { background: conic-gradient(from var(--a), transparent 0 55%, #b79cff 80%, #7c4dff); }
+
+/* ---------------------------------------------------------------- Ventanas, avisos, cola y tarjetas de tarea */
+.modal-backdrop { background: rgba(10, 10, 16, .55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.modal, :root[data-theme="dark"] .modal { background: var(--face); -webkit-backdrop-filter: none; backdrop-filter: none; border: 1px solid var(--rim);
+  border-radius: 26px; box-shadow: 0 40px 90px -20px rgba(0, 0, 0, .6), var(--shadow); }
+.modal-head, :root[data-theme="dark"] .modal-head { background: none; }
+.modal-foot, :root[data-theme="dark"] .modal-foot { background: color-mix(in srgb, var(--face-2) 85%, #000 4%); border-top: 1px solid var(--line); }
+.pending, .job, :root[data-theme="dark"] .pending, :root[data-theme="dark"] .job {
+  background: var(--face); -webkit-backdrop-filter: none; backdrop-filter: none; border: 1px solid var(--rim);
+  border-radius: 24px; box-shadow: 0 24px 50px -14px rgba(0, 0, 0, .55), var(--shadow);
+}
+.pending .count { background: linear-gradient(145deg, #a98bff, #7c4dff); color: #fff; border-radius: 50%;
+  box-shadow: 0 0 16px -2px var(--glow), var(--shadow-sm); }
+.tip, .flyout button, :root[data-theme="dark"] .tip, :root[data-theme="dark"] .flyout button {
+  background: var(--face); border-color: var(--rim); box-shadow: var(--shadow); }
+.tip::before { border-color: var(--rim); }
+.tip .chip.time { color: var(--primary); background: var(--primary-soft); }
+.toast { background: color-mix(in srgb, var(--face-1) 92%, #000); color: var(--text); border: 1px solid var(--rim);
+  box-shadow: 0 14px 30px -8px rgba(0, 0, 0, .5), var(--shadow-sm); }
+.toast.ok { background: linear-gradient(145deg, #0f9f6e, #047857); color: #fff; }
+.toast.error { background: linear-gradient(145deg, #f43f5e, #be123c); color: #fff; }
+pre.script { background: var(--well); color: var(--text); box-shadow: var(--inset); }
+.oss-badge { background: var(--face); }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
+::selection { background: color-mix(in srgb, var(--primary) 40%, transparent); }
+
+/* ---------------------------------------------------------------- Interruptor de tema (pie de la barra lateral) */
+.theme-switch { position: relative; display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; padding: 3px; width: 100%; max-width: 128px;
+  height: 34px; border: 0; border-radius: 99px; background: var(--well); box-shadow: var(--inset); color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600; }
+.theme-switch .knob { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(145deg, var(--face-1), var(--face-2)); box-shadow: var(--shadow-sm); color: #f59e0b;
+  transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.theme-switch .knob svg { width: 16px; height: 16px; }
+.theme-switch.dark { flex-direction: row-reverse; justify-content: space-between; padding-left: 12px; }
+.theme-switch.light { padding-right: 12px; }
+.theme-switch.dark .knob { color: #fff; background: radial-gradient(circle at 40% 35%, #b79cff, #7c4dff); box-shadow: 0 0 14px -1px var(--glow); }
+.theme-switch:hover { color: var(--text); }
+.sidebar:not(.expanded) .theme-switch { width: 34px; height: 34px; padding: 3px; justify-content: center; }
+.sidebar:not(.expanded) .theme-switch .lbl { display: none; }
+.sidebar:not(.expanded) .sidebar-foot > .theme-switch { display: flex; margin: 6px auto 4px; }

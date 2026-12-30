@@ -105,6 +105,8 @@ const ICONS = {
   redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',
   ssd: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h2M7 14h2M12 10h5M12 14h5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/>',
 };
 function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -306,8 +308,10 @@ function updateJobCard(card, r) {
   bar.firstChild.style.width = `${pct || 0}%`;
   bar.querySelector('.tip-dot').style.left = `${Math.max(1.5, pct || 0)}%`;
   card.querySelector('.m1').textContent = (pct != null ? `${pct.toFixed(1)} %` : 'Preparando…') + (ev.total && ev.total > 1000 ? ` · ${fmtBytes(ev.done)} de ${fmtBytes(ev.total)}` : '');
-  card.querySelector('.m2').textContent = (ev.speed > 1000 ? `${fmtBytes(ev.speed)}/s` : '') + (ev.eta ? ` · ${fmtDur(ev.eta)}` : '');
-  card.querySelector('.msg').textContent = ev.message || ev.label || r.log[r.log.length - 1] || 'Esperando autorización de administrador…';
+  card.querySelector('.m2').textContent = ev.step || ((ev.speed > 1000 ? `${fmtBytes(ev.speed)}/s` : '') + (ev.eta ? ` · ${fmtDur(ev.eta)}` : ''));
+  const opLine = ev.opTitle ? (ev.total > 1 ? `${Math.min(ev.done + 1, ev.total)} de ${ev.total}: ${ev.opTitle}` : ev.opTitle) : null;
+  card.querySelector('.msg').textContent = opLine || ev.message || ev.label || r.log[r.log.length - 1] || 'Esperando autorización de administrador…';
+  card.querySelector('.msg').title = card.querySelector('.msg').textContent;
 }
 
 // ---------------------------------------------------------------- simulación de operaciones pendientes
@@ -505,8 +509,31 @@ function renderNav() {
     h('div', { class: 'admin', title: i.admin ? 'Con permisos de administrador' : 'Se pedirán permisos al aplicar' },
       h('span', { class: `dot ${i.admin ? 'ok' : 'warn'}` }), h('span', { class: 'txt' }, i.admin ? 'Con permisos de administrador' : 'Se pedirán permisos al aplicar')),
     h('div', { class: 'faint', style: { marginTop: '4px' } }, `v${i.version} · ${{ win32: 'Windows', linux: 'Linux', darwin: 'macOS' }[i.platform] || i.platform} ${i.arch}`),
+    themeSwitch(),
     h('button', { class: 'oss-badge', title: 'Ver la licencia', onClick: () => showLegal('license') }, 'Software libre · GPL-3.0'));
 }
+
+// Interruptor rápido de tema claro / oscuro (también en Ajustes → Tema)
+const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+function isDarkNow() {
+  const t = state.settings && state.settings.theme;
+  return t === 'dark' || (t !== 'light' && darkMedia.matches);
+}
+function themeSwitch() {
+  const dark = isDarkNow();
+  const btn = h('button', {
+    class: `theme-switch ${dark ? 'dark' : 'light'}`, role: 'switch', 'aria-checked': String(dark),
+    title: dark ? 'Tema oscuro · cambiar a claro' : 'Tema claro · cambiar a oscuro',
+    onClick: async () => {
+      state.settings = await md.settings.set({ theme: isDarkNow() ? 'light' : 'dark' });
+      applyTheme();
+      btn.replaceWith(themeSwitch());
+      if (state.view === 'settings') refreshView();
+    },
+  }, h('span', { class: 'knob' }, icon(dark ? 'moon' : 'sun')), h('span', { class: 'lbl' }, dark ? 'Oscuro' : 'Claro'));
+  return btn;
+}
+darkMedia.addEventListener('change', () => { const b = document.querySelector('.theme-switch'); if (b) b.replaceWith(themeSwitch()); });
 
 // Burbuja de etiqueta (solo en el dock contraído) y menú en cascada de Herramientas
 let flyTimer = null;
