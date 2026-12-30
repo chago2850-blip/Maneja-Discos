@@ -42,7 +42,7 @@ const DEFAULT_SETTINGS = () => ({
   compression: 3,
   splitSizeMB: 0,
   verifyAfterBackup: true,
-  theme: 'system',
+  theme: 'dark',
   minimizeToTray: true,
   runMissed: true,
   startAtLogin: false,
@@ -51,7 +51,17 @@ const DEFAULT_SETTINGS = () => ({
 });
 
 const settings = {
-  get() { return { ...DEFAULT_SETTINGS(), ...read('settings', {}) }; },
+  get() {
+    const raw = read('settings', {});
+    // 1.4.0: el tema «Nocturno» (oscuro) es el nuevo aspecto. Se aplica una sola vez a quien
+    // seguía con «Igual que el sistema»; quien eligió Claro u Oscuro conserva su elección.
+    if (!raw.temaNocturno) {
+      if (!raw.theme || raw.theme === 'system') raw.theme = 'dark';
+      raw.temaNocturno = true;
+      try { write('settings', raw); } catch { /* solo lectura: se aplica en memoria */ }
+    }
+    return { ...DEFAULT_SETTINGS(), ...raw };
+  },
   set(patch) {
     const next = { ...settings.get(), ...patch };
     write('settings', next);

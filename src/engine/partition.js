@@ -20,6 +20,7 @@
 const platform = require('./platform');
 const ptable = require('./ptable');
 const { run, powershellOk, runOk, MiB } = require('./util');
+const { QueueProgress } = require('./stepprogress');
 
 const KIND_TITLE = {
   init: 'Inicializar disco', create: 'Crear partición', format: 'Formatear', delete: 'Eliminar partición',
@@ -126,7 +127,7 @@ function script(ops, disks, platformName = process.platform) {
 }
 
 /** Pasos que reescriben la tabla de particiones directamente (ptable.js). */
-function execJsStep(step, emit) {
+function execJsStep(step, emit, onSub) {
   const opts = { sectorSize: step.sectorSize, diskSize: step.diskSize };
   emit({ type: 'log', message: `» ${step.note || step.js} (${step.device})` });
   let r;
@@ -136,17 +137,26 @@ function execJsStep(step, emit) {
   else if (step.js === 'addEntry') r = ptable.addPartition(step.device, { startBytes: step.start, sizeBytes: step.size, fs: step.fs, name: step.label }, opts);
   else if (step.js === 'movePartition') {
     r = ptable.movePartition(step.device, { startBytes: step.start, sizeBytes: step.size, newStartBytes: step.newStart }, opts,
-      (done, total) => emit({ type: 'progress', pct: (100 * done) / total, done, total, message: `Moviendo datos… ${(done / 1e9).toFixed(2)} de ${(total / 1e9).toFixed(2)} GB` }));
+      (done, total) => {
+        const message = `Moviendo datos… ${(done / 1e9).toFixed(2)} de ${(total / 1e9).toFixed(2)} GB`;
+        if (onSub) onSub(total ? done / total : 0, message);
+        else emit({ type: 'progress', pct: (100 * done) / total, done, total, message });
+      });
   } else throw new Error(`Paso interno desconocido: ${step.js}`);
   if (r && r.skipped && r.skipped.length) emit({ type: 'log', message: `Se omitieron particiones sin equivalente en MBR: ${r.skipped.join(', ')}` });
   return r;
 }
 
-async function execStep(step, emit) {
+/**
+ * Ejecuta un paso. tracker (opcional) es el ayudante de QueueProgress.step(): recibe la
+ * salida del programa mientras corre, para que la barra avance durante el formateo.
+ */
+async function execStep(step, emit, tracker = null) {
+  const onOutput = tracker ? tracker.onOutput : undefined;
   if (step.js) {
     for (const b of step.before || []) await execStep(b, emit);
     try {
-      execJsStep(step, emit);
+      execJsStep(step, emit, tracker ? tracker.sub : undefined);
     } finally {
       for (const a of step.after || []) await execStep({ ...a, ignoreError: true }, emit).catch((e) => emit({ type: 'log', message: e.message }));
     }
@@ -154,28 +164,34 @@ async function execStep(step, emit) {
   }
   if (step.ps) {
     emit({ type: 'log', message: `PS> ${step.ps}` });
-    const r = await powershellOk(step.ps);
+    const r = await powershellOk(step.ps, { onOutput });
     if (r.stdout.trim()) emit({ type: 'log', message: r.stdout.trim() });
     return;
   }
   emit({ type: 'log', message: `$ ${step.cmd} ${step.args.join(' ')}` });
-  const r = await run(step.cmd, step.args, { input: step.input });
+  const r = await run(step.cmd, step.args, { input: step.input, onOutput });
   const ok = (step.okCodes || [0]).includes(r.code);
-  const out = (r.stdout + r.stderr).trim();
+  const out = (r.stdout + r.stderr).replace(/\x08+/g, '').replace(/ {2,}/g, ' ').trim();
   if (out) emit({ type: 'log', message: out.split('\n').slice(-15).join('\n') });
   if (!ok && !step.ignoreError) {
     throw new Error(`${step.cmd} falló (código ${r.code})${out ? `: ${out.split('\n').slice(-3).join(' ')}` : ''}`);
   }
 }
 
+async function runTracked(qp, step, bytes, emit) {
+  const t = qp.step(step, bytes);
+  try { await execStep(step, emit, t); } finally { t.end(); }
+}
+
 /** Aplica la cola en orden. Antes de cada operación vuelve a leer los discos. */
 async function apply(ops, emit, isCancelled = () => false) {
   const plat = platform.current();
   const results = [];
+  const qp = new QueueProgress(emit, ops.length);
   for (let i = 0; i < ops.length; i++) {
     if (isCancelled()) throw new Error('Cancelado');
     const op = { ...ops[i] };
-    emit({ type: 'progress', pct: (i / ops.length) * 100, message: describe(op), done: i, total: ops.length });
+    qp.beginOp(i, describe(op), []);
     const disks = await plat.listDisks();
     const disk = disks.find((d) => d.id === op.diskId);
     if (op.partition) {
@@ -184,21 +200,27 @@ async function apply(ops, emit, isCancelled = () => false) {
       op.partition = fresh;
     }
     validate(op, disk);
-    for (const step of plat.plan(op, disk)) {
+    const steps = plat.plan(op, disk);
+    const bytes = (op.partition && op.partition.size) || op.size || (disk && disk.size) || 0;
+    qp.beginOp(i, describe(op), steps);
+    for (const step of steps) {
       if (step.post === 'formatNewPartition') {
-        const again = (await plat.listDisks()).find((d) => d.id === op.diskId);
-        const created = again && again.partitions.find((p) => Math.abs(p.start - op.start) < 2 * MiB);
-        if (!created) throw new Error('No se encontró la partición recién creada.');
-        const sub = plat.plan({ kind: 'format', fs: step.fs, label: step.label, diskId: op.diskId, partition: created }, again);
-        for (const s of sub) await execStep(s, emit);
+        const t = qp.step(step, bytes);
+        try {
+          const again = (await plat.listDisks()).find((d) => d.id === op.diskId);
+          const created = again && again.partitions.find((p) => Math.abs(p.start - op.start) < 2 * MiB);
+          if (!created) throw new Error('No se encontró la partición recién creada.');
+          const sub = plat.plan({ kind: 'format', fs: step.fs, label: step.label, diskId: op.diskId, partition: created }, again);
+          for (const s of sub) await execStep(s, emit, t);
+        } finally { t.end(); }
         continue;
       }
-      await execStep(step, emit);
+      await runTracked(qp, step, bytes, emit);
     }
     results.push({ op: describe(op), ok: true });
     emit({ type: 'log', message: `✓ ${describe(op)}` });
   }
-  emit({ type: 'progress', pct: 100, message: 'Operaciones aplicadas', done: ops.length, total: ops.length });
+  qp.finish('Operaciones aplicadas');
   return results;
 }
 

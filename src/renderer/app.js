@@ -306,8 +306,10 @@ function updateJobCard(card, r) {
   bar.firstChild.style.width = `${pct || 0}%`;
   bar.querySelector('.tip-dot').style.left = `${Math.max(1.5, pct || 0)}%`;
   card.querySelector('.m1').textContent = (pct != null ? `${pct.toFixed(1)} %` : 'Preparando…') + (ev.total && ev.total > 1000 ? ` · ${fmtBytes(ev.done)} de ${fmtBytes(ev.total)}` : '');
-  card.querySelector('.m2').textContent = (ev.speed > 1000 ? `${fmtBytes(ev.speed)}/s` : '') + (ev.eta ? ` · ${fmtDur(ev.eta)}` : '');
-  card.querySelector('.msg').textContent = ev.message || ev.label || r.log[r.log.length - 1] || 'Esperando autorización de administrador…';
+  card.querySelector('.m2').textContent = ev.step || ((ev.speed > 1000 ? `${fmtBytes(ev.speed)}/s` : '') + (ev.eta ? ` · ${fmtDur(ev.eta)}` : ''));
+  const opLine = ev.opTitle ? (ev.total > 1 ? `${Math.min(ev.done + 1, ev.total)} de ${ev.total}: ${ev.opTitle}` : ev.opTitle) : null;
+  card.querySelector('.msg').textContent = opLine || ev.message || ev.label || r.log[r.log.length - 1] || 'Esperando autorización de administrador…';
+  card.querySelector('.msg').title = card.querySelector('.msg').textContent;
 }
 
 // ---------------------------------------------------------------- simulación de operaciones pendientes

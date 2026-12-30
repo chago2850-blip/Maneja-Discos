@@ -59,12 +59,12 @@ async function runOk(cmd, args = [], opts = {}) {
   return r;
 }
 
-async function powershell(script) {
-  return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script]);
+async function powershell(script, opts = {}) {
+  return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], opts);
 }
 
-async function powershellOk(script) {
-  const r = await powershell(script);
+async function powershellOk(script, opts = {}) {
+  const r = await powershell(script, opts);
   if (r.code !== 0) {
     const err = new Error((r.stderr || r.stdout || `PowerShell código ${r.code}`).trim());
     err.output = r.stderr + r.stdout;
