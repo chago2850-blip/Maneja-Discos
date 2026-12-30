@@ -298,3 +298,18 @@ pre.script { background: var(--well); color: var(--text); box-shadow: var(--inse
 .oss-badge { background: var(--face); }
 ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
 ::selection { background: color-mix(in srgb, var(--primary) 40%, transparent); }
+
+/* ---------------------------------------------------------------- Interruptor de tema (pie de la barra lateral) */
+.theme-switch { position: relative; display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; padding: 3px; width: 100%; max-width: 128px;
+  height: 34px; border: 0; border-radius: 99px; background: var(--well); box-shadow: var(--inset); color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600; }
+.theme-switch .knob { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(145deg, var(--face-1), var(--face-2)); box-shadow: var(--shadow-sm); color: #f59e0b;
+  transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.theme-switch .knob svg { width: 16px; height: 16px; }
+.theme-switch.dark { flex-direction: row-reverse; justify-content: space-between; padding-left: 12px; }
+.theme-switch.light { padding-right: 12px; }
+.theme-switch.dark .knob { color: #fff; background: radial-gradient(circle at 40% 35%, #b79cff, #7c4dff); box-shadow: 0 0 14px -1px var(--glow); }
+.theme-switch:hover { color: var(--text); }
+.sidebar:not(.expanded) .theme-switch { width: 34px; height: 34px; padding: 3px; justify-content: center; }
+.sidebar:not(.expanded) .theme-switch .lbl { display: none; }
+.sidebar:not(.expanded) .sidebar-foot > .theme-switch { display: flex; margin: 6px auto 4px; }

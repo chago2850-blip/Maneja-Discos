@@ -6,7 +6,7 @@
 - Iconos en pozos redondos con su color como brillo.
 - Las casillas de los ajustes ahora son interruptores con perilla luminosa.
 - La tarjeta de avance tiene un anillo tipo termostato y una barra violeta con perilla.
-- Hay variante clara (gris perla con los mismos acentos). Se cambia en *Ajustes → Tema*. Al actualizar, quien tenía «Igual que el sistema» pasa a Oscuro; quien había elegido Claro u Oscuro lo conserva.
+- Tema **oscuro y claro**: el claro es gris perla en relieve con los mismos acentos violeta. Se cambia con el **interruptor sol/luna** al pie de la barra lateral o en *Ajustes → Tema*. Por omisión sigue al sistema.
 
 ## Corregido
 - **El avance al formatear no se movía**: la barra quedaba en 0 % y saltaba al final, porque solo se avisaba al empezar y al terminar cada operación. Ahora:
